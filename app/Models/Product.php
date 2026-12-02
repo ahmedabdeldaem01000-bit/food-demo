@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Str;
 
 /**
  * @property int $id
@@ -34,6 +33,14 @@ class Product extends Model
     protected $casts = [
     'ingredients' => 'array',
 ];
+
+    public function getImageUrlAttribute(): string
+    {
+        return app(\App\Support\Media\ImageUrlResolver::class)->resolve(
+            $this->image,
+            'images/products/image1.jpg'
+        );
+    }
 
 
        /**

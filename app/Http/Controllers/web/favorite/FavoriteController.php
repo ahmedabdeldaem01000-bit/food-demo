@@ -1,52 +1,55 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\web\Favorite;
 
 use App\Http\Controllers\Controller;
-use App\Models\Product;
-use App\Services\UserService;
+use App\Services\Favorites\FavoriteService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
-class FavoriteController extends Controller
+final class FavoriteController extends Controller
 {
-    protected UserService $favoriteProduct;
+    public function __construct(private readonly FavoriteService $favoriteService) {}
 
-    public function __construct(UserService $favoriteProduct)
+    public function showFavorite(Request $request): View
     {
-        $this->favoriteProduct = $favoriteProduct;
-    }
+        $favorites = $request->user()
+            ->favorites()
+            ->with('category')
+            ->latest('favorites.created_at')
+            ->paginate(12)
+            ->withQueryString();
 
-    public function showFavorite(): View|RedirectResponse //error 20
-    {
-        $user = Auth::user();
-        if (!$user) {
-            return redirect()->back()->with('error', 'لازم تسجل دخول');
+        foreach ($favorites as $product) {
+            $product->setAttribute('is_favorite', true);
         }
-        $favorites = $user['favorites'];//error 23
+
+        if ($request->ajax()) {
+            return view('web.favorite.partials.results', compact('favorites'));
+        }
+
         return view('web.favorite.index', compact('favorites'));
     }
-    public function toggle(int $productId):RedirectResponse // error 26 | Error 26
-    {
-        $user = auth()->user();
 
-        if (!$user) {
-            return redirect()->back()->with('error', 'لازم تسجل دخول');
+    public function toggle(int $productId, Request $request): JsonResponse|RedirectResponse
+    {
+        $isFavorite = $this->favoriteService->toggle($request->user(), $productId);
+        $message = $isFavorite
+            ? 'Saved to your favorites.'
+            : 'Removed from your favorites.';
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'product_id' => $productId,
+                'is_favorite' => $isFavorite,
+            ]);
         }
 
-        $status = $this->favoriteProduct->toggleFavorite($user, $productId);
-
-        return redirect()->back()->with(
-            'success',
-            $status === 'added'
-            ? 'تمت إضافة المنتج للمفضلة ❤️'
-            : 'تم حذف المنتج من المفضلة 🗑️'
-        );
-    }
-    public function deleteFavorite():View //Error 43
-    {
-        return view('web.favorite.index');
+        return back()->with('success', $message);
     }
 }

@@ -1,29 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\View\Components;
 
-use Closure;
+use App\Models\Product;
 use Illuminate\Contracts\View\View;
 use Illuminate\View\Component;
 
-class ProductCard extends Component
+final class ProductCard extends Component
 {
-    /**
-     * 
-     * @var array<string, mixed>
-     */
-    public $product;
+    public function __construct(
+        public readonly Product $product,
+        public readonly ?string $badge = null,
+    ) {}
 
-    /**
-     * Summary of __construct
-     * @param array<string,mixed> $product
-     */
-    public function __construct($product)
-    {
-        $this->product = $product;
-    }
-
-    public function render()
+    public function render(): View
     {
         return view('components.product-card');
     }

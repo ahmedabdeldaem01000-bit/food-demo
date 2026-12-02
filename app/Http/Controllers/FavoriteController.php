@@ -1,46 +1,32 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
-use App\Services\UserService;
+use App\Services\Favorites\FavoriteService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
-class FavoriteController extends Controller
+final class FavoriteController extends Controller
 {
+    public function __construct(private readonly FavoriteService $favoriteService) {}
 
- 
-    protected UserService $userService;
-
-    public function __construct(UserService $userService)
-    {
-        $this->userService = $userService;
-    }
-
- 
-    public function index():JsonResponse
+    public function index(Request $request): JsonResponse
     {
         return response()->json([
             'status' => 'success',
-            'data' => $this->userService->getFavorites()
-        ], 200);
+            'data' => $this->favoriteService->allFor($request->user()),
+        ]);
     }
 
-   public function toggle(int $productId): JsonResponse
-{
-    $user = auth()->user();
+    public function toggle(int $productId, Request $request): JsonResponse
+    {
+        $isFavorite = $this->favoriteService->toggle($request->user(), $productId);
 
-    if (!$user) {
         return response()->json([
-            'message' => 'Unauthorized'
-        ], 401);
+            'status' => $isFavorite ? 'added' : 'removed',
+            'is_favorite' => $isFavorite,
+        ]);
     }
-
-    $status = $this->userService->toggleFavorite($user, $productId);
-
-    return response()->json([
-        'status' => $status,
-        'is_favorite' => $status === 'added'
-    ]);
-}
- 
 }

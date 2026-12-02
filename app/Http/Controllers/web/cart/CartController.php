@@ -9,23 +9,25 @@ use App\Models\Cart;
 use App\Models\Product;
 use App\Services\Cart\CartService;
 use App\Services\DiscountService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-class CartController extends Controller
+final class CartController extends Controller
 {
-    public function index(DiscountService $discountService): View|RedirectResponse
+    public function __construct(private readonly DiscountService $discountService) {}
+
+    public function index(): View|RedirectResponse
     {
         $userId = Auth::id();
 
-        if ($userId === null) {
-            abort(403);
-        }
+        abort_if($userId === null, 403);
 
         $cart = Cart::query()
-            ->with('product')
+            ->with('product.category')
             ->where('user_id', $userId)
             ->get();
 
@@ -34,7 +36,7 @@ class CartController extends Controller
         );
 
         try {
-            $quote = $discountService->quote((float) $total, session('discount_code'));
+            $quote = $this->discountService->quote((float) $total, session('discount_code'));
         } catch (ValidationException $exception) {
             session()->forget('discount_code');
 
@@ -43,80 +45,149 @@ class CartController extends Controller
                 ->withErrors($exception->errors());
         }
 
-        $discount = $quote['discount'];
-        $discountAmount = $quote['discount_amount'];
-        $discountedSubtotal = $quote['total'];
-        $discountCode = $discount?->code;
+        $deliveryFee = (float) config('storefront.delivery_fee', 30.00);
 
-        return view('web.cart.index', compact(
-            'cart',
-            'total',
-            'discount',
-            'discountAmount',
-            'discountedSubtotal',
-            'discountCode'
-        ));
-    }
-
-    public function decrease(Product $product): RedirectResponse
-    {
-        $userId = Auth::id();
-
-        if ($userId === null) {
-            return back();
-        }
-
-        $cartItem = Cart::query()
-            ->where('user_id', $userId)
-            ->where('product_id', $product->getKey())
-            ->first();
-
-        if ($cartItem === null) {
-            return back();
-        }
-
-        if ($cartItem->quantity > 1) {
-            $cartItem->decrement('quantity');
-
-            return back()->with('success', 'تم تقليل الكمية');
-        }
-
-        return back()->withErrors([
-            'msg' => 'لا يمكن تقليل الكمية عن 1',
+        return view('web.cart.index', [
+            'cart' => $cart,
+            'total' => $total,
+            'discount' => $quote['discount'],
+            'discountAmount' => $quote['discount_amount'],
+            'discountedSubtotal' => $quote['total'],
+            'discountCode' => $quote['discount']?->code,
+            'deliveryFee' => $deliveryFee,
+            'orderTotal' => round($quote['total'] + $deliveryFee, 2),
         ]);
     }
 
-    public function increase(Product $product, CartService $cartService): RedirectResponse
+    public function decrease(Product $product, Request $request): JsonResponse|RedirectResponse
     {
-        return $this->add($product, $cartService);
-    }
+        $updated = Cart::query()
+            ->where('user_id', Auth::id())
+            ->where('product_id', $product->getKey())
+            ->where('quantity', '>', 1)
+            ->decrement('quantity', 1, ['updated_at' => now()]);
 
-    public function add(Product $product, CartService $cartService): RedirectResponse
-    {
-        $userId = Auth::id();
+        if ($updated === 0) {
+            $exists = Cart::query()
+                ->where('user_id', Auth::id())
+                ->where('product_id', $product->getKey())
+                ->exists();
 
-        if ($userId === null) {
-            abort(403);
+            return $exists
+                ? $this->failureResponse($request, 'The minimum quantity is one.')
+                : $this->notFoundResponse($request);
         }
 
-        $cartService->addOrIncrement($userId, (int) $product->getKey());
-
-        return back();
+        return $this->cartMutationResponse($request, $product, 'Quantity updated.');
     }
 
-    public function remove(int $id): RedirectResponse
+    public function increase(Product $product, CartService $cartService, Request $request): JsonResponse|RedirectResponse
     {
-        $userId = Auth::id();
+        $cartService->addOrIncrement((int) Auth::id(), (int) $product->getKey());
 
-        if ($userId === null) {
-            abort(403);
-        }
+        return $this->cartMutationResponse($request, $product, 'Quantity updated.');
+    }
 
-        Cart::query()
-            ->where('user_id', $userId)
+    public function add(Product $product, CartService $cartService, Request $request): JsonResponse|RedirectResponse
+    {
+        $cartService->addOrIncrement((int) Auth::id(), (int) $product->getKey());
+
+        return $this->cartMutationResponse($request, $product, 'Added to your cart.');
+    }
+
+    public function remove(int $id, Request $request): JsonResponse|RedirectResponse
+    {
+        $deleted = Cart::query()
+            ->where('user_id', Auth::id())
             ->where('product_id', $id)
             ->delete();
 
-        return back();
+        if ($deleted === 0) {
+            return $this->notFoundResponse($request);
+        }
+
+        if (! $request->expectsJson()) {
+            return back()->with('success', 'Item removed from your cart.');
+        }
+
+        return response()->json([
+            'message' => 'Item removed from your cart.',
+            'product_id' => $id,
+            'quantity' => 0,
+        ] + $this->cartSnapshot($id));
     }
+
+    private function cartMutationResponse(Request $request, Product $product, string $message): JsonResponse|RedirectResponse
+    {
+        if (! $request->expectsJson()) {
+            return back()->with('success', $message);
+        }
+
+        return response()->json([
+            'message' => $message,
+            'product_id' => $product->getKey(),
+        ] + $this->cartSnapshot((int) $product->getKey()));
+    }
+
+    private function failureResponse(Request $request, string $message): JsonResponse|RedirectResponse
+    {
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message], 422);
+        }
+
+        return back()->withErrors(['cart' => $message]);
+    }
+
+    private function notFoundResponse(Request $request): JsonResponse|RedirectResponse
+    {
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'This item is no longer in your cart.'], 404);
+        }
+
+        return back()->with('error', 'This item is no longer in your cart.');
+    }
+
+
+    /**
+     * @return array{
+     *     cart_count: int,
+     *     quantity: int,
+     *     item_total: float,
+     *     subtotal: float,
+     *     discount_amount: float,
+     *     order_total: float
+     * }
+     */
+    private function cartSnapshot(int $productId): array
+    {
+        $items = Cart::query()
+            ->with('product')
+            ->where('user_id', Auth::id())
+            ->get();
+
+        $subtotal = round($items->sum(
+            fn (Cart $item): float => (float) $item->product->price * $item->quantity
+        ), 2);
+
+        try {
+            $quote = $this->discountService->quote($subtotal, session('discount_code'));
+        } catch (ValidationException) {
+            session()->forget('discount_code');
+            $quote = $this->discountService->quote($subtotal, null);
+        }
+
+        $item = $items->firstWhere('product_id', $productId);
+
+        return [
+            'cart_count' => (int) $items->sum('quantity'),
+            'quantity' => (int) ($item?->quantity ?? 0),
+            'item_total' => $item === null
+                ? 0.0
+                : round((float) $item->product->price * $item->quantity, 2),
+            'subtotal' => $subtotal,
+            'discount_amount' => (float) $quote['discount_amount'],
+            'order_total' => round((float) $quote['total'] + (float) config('storefront.delivery_fee', 30.00), 2),
+        ];
+    }
+
 }

@@ -1,54 +1,52 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
-use App\Services\UserService;
+use App\Services\Orders\OrderHistoryService;
+use App\Services\Profile\ProfileService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-class UserProfileController extends Controller
+final class UserProfileController extends Controller
 {
+    public function __construct(
+        private readonly ProfileService $profileService,
+        private readonly OrderHistoryService $orderHistoryService,
+    ) {}
 
-    protected UserService $userService;
-
-    public function __construct(UserService $userService)
+    public function profilePage(Request $request): JsonResponse
     {
-        $this->userService = $userService;
-    }
-
-    public function profilePage():JsonResponse
-    {
-        $data=$this->userService->getProfile();
-      
         return response()->json([
-            'data' => $data
+            'data' => $request->user(),
         ]);
     }
 
-    public function personalEdit(Request $request):JsonResponse
+    public function personalEdit(Request $request): JsonResponse
     {
-        $data = $request->validate([
-            'name'       => 'required|string',
-            'email'      => 'required|email',
-            'phone'      => 'required|string',
-            'birth_date' => 'required|date',
-            'address'    => 'required|string',
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email,' . $request->user()->getKey()],
+            'phone' => ['required', 'string', 'max:30'],
+            'birth_date' => ['required', 'date'],
+            'address' => ['required', 'string', 'max:500'],
         ]);
 
-        $user = $this->userService->updateProfile($data);
+        $user = $this->profileService->update($request->user(), $validated);
 
         return response()->json([
-            'status'  => 'success',
+            'status' => 'success',
             'message' => 'User updated successfully',
-            'data'    => $user
+            'data' => $user,
         ]);
     }
 
-    public function userOrder():JsonResponse
+    public function userOrder(Request $request): JsonResponse
     {
         return response()->json([
             'status' => 'success',
-            'data' => $this->userService->getUserOrders()
+            'data' => $this->orderHistoryService->forUser($request->user()),
         ]);
     }
 }

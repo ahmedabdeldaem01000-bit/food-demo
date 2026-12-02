@@ -9,7 +9,9 @@ class UsersSeeder extends Seeder
 {
     public function run(): void
     {
-   
+    if (! config('demo.enabled')) {
+    return;
+}
 
         $this->createConfiguredUser('admin');
         $this->createConfiguredUser('employee');

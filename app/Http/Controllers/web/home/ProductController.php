@@ -1,58 +1,38 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\web\Home;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Services\Storefront\HomeService;
-
-use Illuminate\Http\Request;
+use App\Services\Storefront\ProductDetailService;
 use Illuminate\View\View;
 
-class ProductController extends Controller
+final class ProductController extends Controller
 {
-    protected HomeService $homeService;
+    public function __construct(
+        private readonly HomeService $homeService,
+        private readonly ProductDetailService $productDetailService,
+    ) {}
 
-    public function __construct(HomeService $homeService)
-    {
-        $this->homeService = $homeService;
-
-    }
-
-    /**
-     * Display a listing of the resource.
-     */
     public function index(): View
     {
-        $data = $this->homeService->homePage();
-        return view('web.home.index', compact('data'));
+        return view('web.home.index', [
+            'data' => $this->homeService->homePage(),
+        ]);
     }
-
-
-
-    /**
-     * Display the specified resource.
-     */
 
     public function show(Product $product): View
     {
-        $product->load('category');
-        return view('web.product.index', ['data' => $product]);
+        $product->loadMissing('category');
+        $recommendations = $this->productDetailService->for($product);
+
+        return view('web.product.index', [
+            'data' => $product,
+            'relatedProducts' => $recommendations['related'],
+            'recommendedProducts' => $recommendations['recommended'],
+        ]);
     }
-
-
-
-    public function home(): View
-    {
-        return view('web.home.index');
-    }
-    public function category(): View
-    {
-        return view('web.category.category');
-    }
-
-
-
-
-
 }

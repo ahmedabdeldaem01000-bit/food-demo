@@ -21,7 +21,7 @@ class PaypalController extends Controller
     }
 
 
-    public function createPayment(): RedirectResponse
+    public function createPayment(Request $request): RedirectResponse|JsonResponse
     {
         $userId = auth()->id();
 
@@ -30,6 +30,12 @@ class PaypalController extends Controller
             ->get();
 
         if ($cart->isEmpty()) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Your cart is empty.',
+                ], 422);
+            }
+
             return redirect()->back()->with('error', 'Your cart is empty.');
         }
 
@@ -41,6 +47,12 @@ class PaypalController extends Controller
             ])->all(),
             session('discount_code')
         );
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'redirect_url' => $paypalData['approval_url'],
+            ]);
+        }
 
         return redirect($paypalData['approval_url']);
     }

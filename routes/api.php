@@ -17,15 +17,15 @@ use Kreait\Laravel\Firebase\Facades\Firebase;
 use Kreait\Firebase\Messaging\CloudMessage;
 use Kreait\Firebase\Messaging\Notification;
 
-Route::post('send-otp', [AuthController::class, 'sendOtp']);
-Route::post('verify-otp', [AuthController::class, 'verifyOtp']);
-Route::post('login', [AuthController::class, 'login']);
-Route::post('register', [AuthController::class, 'register']);
-Route::post('/forgot-password', [ForgetPasswordController::class, 'forgotPassword']);
-Route::post('/verify-reset-otp', [ForgetPasswordController::class, 'verifyResetOtp']);
+Route::post('send-otp', [AuthController::class, 'sendOtp'])->middleware('throttle:5,1');
+Route::post('verify-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:10,1');
+Route::post('login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+Route::post('register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+Route::post('/forgot-password', [ForgetPasswordController::class, 'forgotPassword'])->middleware('throttle:5,1');
+Route::post('/verify-reset-otp', [ForgetPasswordController::class, 'verifyResetOtp'])->middleware('throttle:10,1');
+Route::post('/reset-password', [ForgetPasswordController::class, 'resetPassword'])->middleware('throttle:5,1');
 Route::middleware('auth:sanctum')->group(function () {
     
-    Route::post('/reset-password', [ForgetPasswordController::class, 'resetPassword']);
     Route::post('logout', [AuthController::class, 'logout']);
       });
 

@@ -18,6 +18,15 @@ class Category extends Model
      * Summary of products
      * @return HasMany<Product, $this>
      */
+
+    public function getImageUrlAttribute(): string
+    {
+        return app(\App\Support\Media\ImageUrlResolver::class)->resolve(
+            $this->image,
+            'images/categories/image1.jpg'
+        );
+    }
+
     public function products():HasMany
     {
         return $this->hasMany(Product::class);

@@ -1,72 +1,89 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\AuthService;
-use Cache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
-class ForgetPasswordController extends Controller
+final class ForgetPasswordController extends Controller
 {
-    public function __construct(private AuthService $authService)
+    public function __construct(private readonly AuthService $authService) {}
+
+    public function forgotPassword(Request $request): JsonResponse
     {
-    }
-    public function forgotPassword(Request $request):JsonResponse
-    {
-        $this->authService->sendOtpPassword(request()->validate([
-            'email' => 'required|email',
-        ]));
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+        ]);
 
-
-
-        return response()->json(['message' => 'otp sended to ' . $request['email']]);
-
-    }
-
-    public function verifyResetOtp(Request $request):JsonResponse
-    {
-        $this->authService->verifyOtpPassword($request->validate([
-            'code' => 'required',
-        ]));
-
+        $this->authService->sendOtpPassword($validated);
 
         return response()->json([
-            'message' => 'otp verify successfully',
-            'status' => true
-        ], 200);
-
+            'message' => 'If an account exists for that email, a reset code has been sent.',
+        ]);
     }
 
- 
+    public function verifyResetOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'code' => ['required', 'array', 'size:4'],
+            'code.*' => ['required', 'string', 'digits:1'],
+        ]);
 
-public function resetPassword(Request $request): JsonResponse
-{
-    $request->validate([
-        'password' => 'required|confirmed|min:6',
-    ]);
+        $user = $this->authService->verifyOtpPassword(
+            $validated['code'],
+            $validated['email'],
+        );
 
-    $user = Auth::user();
-
-    if (!$user) {
         return response()->json([
-            'success' => false,
-            'message' => 'Unauthenticated.'
-        ], 401);
+            'message' => 'The reset code has been verified.',
+            'status' => true,
+            'reset_token' => $this->createResetToken((int) $user->getKey()),
+        ]);
     }
 
-    $user->update([
-        'password' => Hash::make($request->password),
-    ]);
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'token' => ['required', 'string'],
+            'password' => ['required', 'confirmed', 'min:8'],
+        ]);
 
-    return response()->json([
-        'success' => true,
-        'message' => 'Password reset successfully.'
-    ]);
-}
+        $cacheKey = 'password-reset:' . hash('sha256', $validated['token']);
+        $userId = Cache::pull($cacheKey);
 
+        if (! is_numeric($userId)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'The reset token is invalid or has expired.',
+            ], 422);
+        }
 
+        $user = User::query()->findOrFail((int) $userId);
+        $user->forceFill(['password' => $validated['password']])->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Password reset successfully.',
+        ]);
+    }
+
+    private function createResetToken(int $userId): string
+    {
+        $token = Str::random(64);
+
+        Cache::put(
+            'password-reset:' . hash('sha256', $token),
+            $userId,
+            now()->addMinutes(10),
+        );
+
+        return $token;
+    }
 }

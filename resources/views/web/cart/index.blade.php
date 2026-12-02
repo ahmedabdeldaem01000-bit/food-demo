@@ -3,106 +3,143 @@
 @section('title', 'Your cart | Foodify')
 
 @section('content')
-    <div class="page-container">
-        <div class="mb-7">
-            <p class="eyebrow">Ready when you are</p>
-            <h1 class="section-heading mt-2">Your cart</h1>
-        </div>
+    <div class="page-container cart-page">
+        <header class="cart-intro">
+            <div class="cart-intro__copy">
+                <p class="eyebrow">One step closer to delicious</p>
+                <h1>Your bag, <em>your favourites.</em></h1>
+                <p>Everything you picked, gathered in one happy place. Double-check your dishes and make them yours.</p>
+            </div>
+            <div class="cart-intro__art" aria-hidden="true">
+                <span class="cart-intro__spark cart-intro__spark--one">✳</span>
+                <span class="cart-intro__plate"><span>F.</span></span>
+                <span class="cart-intro__spark cart-intro__spark--two">✦</span>
+                <small>GOOD THINGS<br>ARE ON THE WAY</small>
+            </div>
+        </header>
 
         @if($cart->isEmpty())
-            <div class="surface flex flex-col items-center px-6 py-14 text-center">
-                <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#edf4e9] text-2xl text-[#245a38]" aria-hidden="true">＋</div>
-                <h2 class="mt-5 text-xl font-bold text-slate-900">Your cart is empty</h2>
-                <p class="mt-2 max-w-sm text-sm leading-6 text-slate-500">Take a look at the menu and add something you’d like to enjoy.</p>
-                <a href="{{ route('category.index') }}" class="btn-primary mt-6">Browse the menu</a>
-            </div>
-        @else
-            <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
-                <div class="space-y-3">
-                    @foreach($cart as $item)
-                        <article class="surface flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-                            <a href="{{ route('product.show', $item->product) }}" class="flex min-w-0 flex-1 items-center gap-4">
-                                <img
-                                    src="{{ $item->product->image ? asset('storage/' . $item->product->image) : asset('images/image1.jpg') }}"
-                                    alt="{{ $item->product->name }}"
-                                    class="h-20 w-20 shrink-0 rounded-xl object-cover sm:h-24 sm:w-24"
-                                    loading="lazy"
-                                >
-                                <span class="min-w-0">
-                                    <span class="block truncate font-bold text-slate-900">{{ $item->product->name }}</span>
-                                    <span class="mt-1 block text-sm text-slate-500">{{ number_format((float) $item->product->price, 2) }} EGP each</span>
-                                    <span class="mt-2 block font-semibold text-[#245a38]">{{ number_format((float) ($item->product->price * $item->quantity), 2) }} EGP</span>
-                                </span>
-                            </a>
-
-                            <div class="flex items-center justify-between gap-4 sm:justify-end">
-                                <div class="inline-flex items-center gap-2 rounded-xl border border-[#e7ebe5] p-1">
-                                    <form action="{{ route('cart.decrease', $item->product->id) }}" method="POST">
-                                        @csrf
-                                        <button type="submit" aria-label="Decrease {{ $item->product->name }} quantity" class="h-9 w-9 rounded-lg font-semibold text-slate-700 hover:bg-[#f2f5f0]">−</button>
-                                    </form>
-                                    <span class="min-w-6 text-center text-sm font-bold" aria-label="Quantity">{{ $item->quantity }}</span>
-                                    <form action="{{ route('cart.increase', $item->product->id) }}" method="POST">
-                                        @csrf
-                                        <button type="submit" aria-label="Increase {{ $item->product->name }} quantity" class="h-9 w-9 rounded-lg font-semibold text-slate-700 hover:bg-[#f2f5f0]">+</button>
-                                    </form>
-                                </div>
-                                <form action="{{ route('cart.remove', $item->product->id) }}" method="POST" onsubmit="return confirm('Remove this item from your cart?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" aria-label="Remove {{ $item->product->name }} from cart" class="rounded-lg px-3 py-2 text-sm font-semibold text-[#a33f34] hover:bg-red-50">Remove</button>
-                                </form>
-                            </div>
-                        </article>
-                    @endforeach
+            <section class="cart-empty" aria-labelledby="cart-empty-heading">
+                <div class="cart-empty__art" aria-hidden="true">
+                    <span class="cart-empty__plate">♡</span>
+                    <span class="cart-empty__spark cart-empty__spark--one">✳</span>
+                    <span class="cart-empty__spark cart-empty__spark--two">✦</span>
                 </div>
-
-                <aside class="surface p-5 sm:p-6" aria-labelledby="order-summary">
-                    <h2 id="order-summary" class="text-lg font-bold text-slate-900">Order summary</h2>
-                    <div class="mt-5 space-y-3 text-sm">
-                        <div class="flex justify-between gap-4 text-slate-600">
-                            <span>Subtotal</span>
-                            <span class="font-semibold text-slate-900">{{ number_format((float) $total, 2) }} EGP</span>
+                <div class="cart-empty__copy">
+                    <p class="eyebrow">A little space for something delicious</p>
+                    <h2 id="cart-empty-heading">Your bag is waiting<br><em>for the good stuff.</em></h2>
+                    <p>There are plenty of favourites to discover. Find a dish that makes your day and it will show up here.</p>
+                    <a href="{{ route('category.index') }}" class="button button--primary">Explore the menu <span aria-hidden="true">↗</span></a>
+                </div>
+            </section>
+        @else
+            <div class="cart-layout">
+                <section class="cart-items-panel" aria-labelledby="cart-items-heading">
+                    <div class="cart-items-panel__heading">
+                        <div>
+                            <p class="eyebrow">Your delicious shortlist</p>
+                            <h2 id="cart-items-heading">In your bag <span>{{ $cart->sum('quantity') }} items</span></h2>
                         </div>
-                        @if($discount)
-                            <div class="flex justify-between gap-4 text-emerald-800">
-                                <span>Discount ({{ $discount->code }})</span>
-                                <span class="font-semibold">−{{ number_format((float) $discountAmount, 2) }} EGP</span>
-                            </div>
-                        @endif
-                        <div class="flex justify-between gap-4 text-slate-600">
-                            <span>Delivery</span>
-                            <span class="font-semibold text-slate-900">30.00 EGP</span>
-                        </div>
-                        <div class="flex justify-between gap-4 border-t border-[#e7ebe5] pt-4 text-base font-bold text-slate-900">
-                            <span>Total</span>
-                            <span>{{ number_format((float) ($discountedSubtotal + 30), 2) }} EGP</span>
-                        </div>
+                        <a href="{{ route('category.index') }}" class="cart-continue-link">+ Add something else</a>
                     </div>
+
+                    <div class="cart-items-list">
+                        @foreach($cart as $item)
+                            <article class="cart-line" data-cart-item="{{ $item->product->id }}">
+                                <a href="{{ route('product.show', $item->product) }}" class="cart-line__image">
+                                    <img src="{{ $item->product->image_url }}" alt="{{ $item->product->name }}" loading="lazy" decoding="async">
+                                    @if($item->product->category)
+                                        <span>{{ $item->product->category->name }}</span>
+                                    @endif
+                                </a>
+
+                                <div class="cart-line__details">
+                                    <div class="cart-line__title-row">
+                                        <div>
+                                            <p class="cart-line__eyebrow">Freshly picked for you</p>
+                                            <a href="{{ route('product.show', $item->product) }}" class="cart-line__title">{{ $item->product->name }}</a>
+                                        </div>
+                                        <form action="{{ route('cart.remove', $item->product->id) }}" method="POST" data-async-form="cart-remove" data-confirm="Remove this item from your cart?">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="cart-remove-button" aria-label="Remove {{ $item->product->name }} from cart" title="Remove item">×</button>
+                                        </form>
+                                    </div>
+                                    <p class="cart-line__unit-price">{{ number_format((float) $item->product->price, 2) }} EGP <span>per item</span></p>
+                                    <div class="cart-line__bottom">
+                                        <div class="cart-quantity" aria-label="Quantity controls">
+                                            <form action="{{ route('cart.decrease', $item->product->id) }}" method="POST" data-async-form="cart-adjust">
+                                                @csrf
+                                                <button type="submit" aria-label="Decrease {{ $item->product->name }} quantity" class="cart-quantity__button">−</button>
+                                            </form>
+                                            <span class="cart-quantity__value" aria-label="Quantity" data-cart-quantity>{{ $item->quantity }}</span>
+                                            <form action="{{ route('cart.increase', $item->product->id) }}" method="POST" data-async-form="cart-adjust">
+                                                @csrf
+                                                <button type="submit" aria-label="Increase {{ $item->product->name }} quantity" class="cart-quantity__button">+</button>
+                                            </form>
+                                        </div>
+                                        <strong class="cart-line__total" data-item-total>{{ number_format((float) ($item->product->price * $item->quantity), 2) }} EGP</strong>
+                                    </div>
+                                </div>
+                            </article>
+                        @endforeach
+                    </div>
+
+                    <div class="cart-items-panel__footer">
+                        <span class="cart-footer-mark" aria-hidden="true">✳</span>
+                        <p>Good choice. Your food is prepared fresh when your order is confirmed.</p>
+                    </div>
+                </section>
+
+                <aside class="cart-summary" aria-labelledby="order-summary">
+                    <div class="cart-summary__top">
+                        <p class="eyebrow">Almost time to eat</p>
+                        <h2 id="order-summary">Order summary</h2>
+                        <span class="cart-summary__count">{{ $cart->sum('quantity') }} items in your bag</span>
+                    </div>
+
+                    <div class="cart-summary__rows">
+                        <div><span>Subtotal</span><strong data-cart-subtotal>{{ number_format((float) $total, 2) }} EGP</strong></div>
+                        @if($discount)
+                            <div class="cart-summary__discount"><span>Discount ({{ $discount->code }})</span><strong data-cart-discount>−{{ number_format((float) $discountAmount, 2) }} EGP</strong></div>
+                        @endif
+                        <div><span>Delivery</span><strong>{{ number_format((float) $deliveryFee, 2) }} EGP</strong></div>
+                    </div>
+
+                    <div class="cart-summary__total">
+                        <span>Total to pay</span>
+                        <strong data-cart-total>{{ number_format((float) $orderTotal, 2) }} <small>EGP</small></strong>
+                    </div>
+
                     @if($discount)
-                        <form action="{{ route('discount.remove') }}" method="POST" class="mt-4">
+                        <form action="{{ route('discount.remove') }}" method="POST" class="cart-discount-remove">
                             @csrf
                             @method('DELETE')
-                            <button type="submit" class="text-sm font-semibold text-[#a33f34] hover:underline">Remove discount</button>
+                            <span>Discount code <b>{{ $discount->code }}</b> applied</span>
+                            <button type="submit">Remove</button>
                         </form>
                     @else
-                        <form action="{{ route('discount.apply') }}" method="POST" class="mt-5 space-y-2">
+                        <form action="{{ route('discount.apply') }}" method="POST" class="cart-discount-form">
                             @csrf
-                            <label for="discount_code" class="field-label">Discount code</label>
-                            <div class="flex gap-2">
-                                <input id="discount_code" name="discount_code" type="text" maxlength="64" value="{{ old('discount_code', request()->query('discount_code')) }}" autocomplete="off" class="min-w-0 flex-1 px-3 py-2.5 uppercase" placeholder="Enter code">
-                                <button type="submit" class="btn-secondary min-h-10 px-3 py-2">Apply</button>
+                            <label for="discount_code">Have a little treat for later?</label>
+                            <div class="cart-discount-form__field">
+                                <input id="discount_code" name="discount_code" type="text" maxlength="64" value="{{ old('discount_code', request()->query('discount_code')) }}" autocomplete="off" placeholder="Enter promo code">
+                                <button type="submit" class="btn-secondary">Apply</button>
                             </div>
                             @error('discount_code')
-                                <p class="text-sm text-red-700" role="alert">{{ $message }}</p>
+                                <p class="cart-discount-form__error" role="alert">{{ $message }}</p>
                             @enderror
                         </form>
                     @endif
-                    <form action="{{ route('paypal.createPayment') }}" method="POST" class="mt-6">
+
+                    <form action="{{ route('paypal.createPayment') }}" method="POST" class="cart-checkout" data-async-form="checkout">
                         @csrf
-                        <button type="submit" class="btn-primary w-full">Continue to PayPal</button>
+                        <button type="submit" class="button button--primary cart-checkout__button">
+                            Continue to PayPal <span aria-hidden="true">↗</span>
+                        </button>
                     </form>
-                    <a href="{{ route('category.index') }}" class="mt-4 block text-center text-sm font-semibold text-[#245a38] hover:underline">Continue browsing</a>
+                    <p class="cart-summary__secure"><span aria-hidden="true">▣</span> Secure payment handled by PayPal</p>
+                    <a href="{{ route('category.index') }}" class="cart-summary__continue">Continue browsing <span aria-hidden="true">→</span></a>
                 </aside>
             </div>
         @endif

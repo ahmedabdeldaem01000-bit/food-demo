@@ -1,11 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
-use App\Http\Requests\AuthRequest;
 use App\Http\Requests\RegisterRequest;
 use App\Http\Requests\VerifyOtpRequest;
-use App\Models\Otp;
 use App\Models\User;
 use App\Services\AuthService;
 
@@ -13,12 +13,10 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Twilio\Exceptions\RestException;
-use Twilio\Rest\Client;
 
 class AuthController extends Controller
 {
-    public function __construct(private AuthService $authService)
+    public function __construct(private readonly AuthService $authService)
     {
     }
 
@@ -43,7 +41,13 @@ class AuthController extends Controller
 
     public function verifyOtp(VerifyOtpRequest $request): JsonResponse
     {
-        $user = $this->authService->verifyOtp($request->validated());
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'code' => ['required', 'array', 'size:4'],
+            'code.*' => ['required', 'string', 'digits:1'],
+        ]);
+
+        $user = $this->authService->verifyOtp($validated['code'], $validated['email']);
 
 
         $token = $user->createToken('auth_token')->plainTextToken;
@@ -61,34 +65,27 @@ class AuthController extends Controller
 
 
 
+    public function sendOtp(RegisterRequest $request): JsonResponse
+    {
+        $this->authService->sendOtp($request->validated());
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Please check your email for the OTP code.',
+        ], 202);
+    }
+
     public function register(RegisterRequest $request): JsonResponse
     {
-        $data = $request->validated();
-        $this->authService->sendOtp($data);
-        $otpRecord = Otp::query()->where('email', $data['email'])->first();
-        if (!$otpRecord) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to generate OTP. Please try again.'
-            ], 500);
-        } else {
-            return response()->json([
-                'success' => true,
-                'message' => 'Please check your email for the OTP code.',
-                'code' => $otpRecord['code']
-
-            ]);
-        }
-
-
+        return $this->sendOtp($request);
     }
 
 
     public function login(Request $request): JsonResponse
     {
         $request->validate([
-            'email' => 'required',
-            'password' => 'required'
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string']
         ]);
 
         $user = User::query()->where('email', $request->input('email'))->first();

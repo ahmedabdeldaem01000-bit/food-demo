@@ -37,7 +37,7 @@
                                     @if($item->product)
                                         <a href="{{ route('product.show', $item->product) }}" class="shrink-0">
                                             <img
-                                                src="{{ $item->product->image ? asset('storage/' . $item->product->image) : asset('images/image1.jpg') }}"
+                                                src="{{ $item->product->image_url }}"
                                                 alt="{{ $item->product->name }}"
                                                 class="h-16 w-16 rounded-xl object-cover"
                                                 loading="lazy"
@@ -51,7 +51,7 @@
                                         <p class="mt-1 text-sm text-slate-500">Quantity: {{ $item->quantity }}</p>
                                     </div>
                                     @if($item->product)
-                                        <form action="{{ route('cart.add', $item->product->id) }}" method="POST">
+                                        <form action="{{ route('cart.add', $item->product->id) }}" method="POST" data-async-form="cart">
                                             @csrf
                                             <button type="submit" class="btn-secondary min-h-9 px-3 py-1.5 text-xs">Add again</button>
                                         </form>

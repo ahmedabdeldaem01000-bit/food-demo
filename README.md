@@ -371,7 +371,7 @@ php artisan db:seed --class="Database\Seeders\InitialAdminSeeder" --force
 
 The initial-admin seeder is repeatable; it exits if an admin already exists and refuses to promote or overwrite an existing non-admin account. Remove the one-time values from the environment after successful setup. Never commit them.
 
-Optional local demo data requires `DEMO_DATA_ENABLED=true` plus unique `DEMO_ADMIN_*` and `DEMO_EMPLOYEE_*` email, phone, and password values. The demo user seeder only creates missing accounts and never changes the role, password, or profile of an existing matching email. Database sample data is seeded only outside production and only when the core category/product/order/payment tables are empty. Demo seeders are not a production account provisioning mechanism.
+Optional demo data requires `DEMO_DATA_ENABLED=true` plus unique `DEMO_ADMIN_*` and `DEMO_EMPLOYEE_*` email, phone, and password values. Demo seeding is controlled only by `DEMO_DATA_ENABLED=true`; it does not branch on `APP_ENV`. The demo user seeder only creates missing accounts and never changes the role, password, or profile of an existing matching email. Database sample data is seeded only when the core category/product/order/payment tables are empty. Treat demo credentials as disposable sample accounts, not as production account provisioning.
 
 #### Admin testing and known limitations
 
@@ -504,3 +504,25 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Storefront redesign and interactions (Phase 2)
+
+Phase 2 introduces the warm editorial Foodify storefront, custom SVG branding, responsive homepage/category/product/auth layouts, shared product cards, active coupon offers, real completed-order best sellers, same-category and recommended products, AJAX cart/favorite/checkout actions, AJAX catalog pagination, and a server-session-based password-reset flow.
+
+The storefront follows small service boundaries: catalog queries, homepage data, product recommendations, favorites, profile updates, order history, and image URL resolution have separate responsibilities. Shared JavaScript behavior lives in `resources/js/storefront.js`; OTP digit handling lives in `resources/js/otp-input.js`. The exact design decisions, routes, OTP security behavior, migrations, and verification limitations are documented in [`docs/architecture/phase-2-storefront.md`](docs/architecture/phase-2-storefront.md).
+
+Before applying migrations, back up the database and run `php artisan migrate` in the project's normal environment. The source-only work area does not include `vendor/` or `node_modules/`, so finish verification there with `php artisan test` and `npm run build`. Do not enable live PayPal payments until the existing EGP/USD and delivery-fee mismatch is resolved.
+
+
+### Storefront UI and Swiper
+
+The customer storefront uses the Swiper dependency already declared in `package.json` for the home hero, offers, categories, product rails, and product-detail recommendations. Swipers are initialized in `resources/js/storefront-swiper.js`; reduced-motion preferences disable hero autoplay. The delivery fee is configured with `DELIVERY_FEE` (defaults to `30.00`). Demo data seeding is opt-in through `DEMO_DATA_ENABLED`; it does not branch on `APP_ENV`.
+
+Build the front-end assets after installing dependencies:
+
+```bash
+npm ci
+npm run build
+```
+
+For local development, run `npm run dev` in a separate terminal. The generated `public/build` directory is intentionally not shipped as a stale build artifact.

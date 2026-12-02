@@ -16,13 +16,14 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
         ]);
 
- 
+        // Demo accounts and sample data are enabled explicitly in config/demo.php.
+        if (! config('demo.enabled', false)) {
+            return;
+        }
 
         $this->call([
             UsersSeeder::class,
         ]);
-
-    
 
         $hasBusinessData = Category::query()->exists()
             || Product::query()->exists()

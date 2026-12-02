@@ -11,8 +11,6 @@ use App\Http\Controllers\web\Category\CategoryController;
 use App\Http\Controllers\web\Favorite\FavoriteController;
 use App\Http\Controllers\web\Home\ProductController;
 use App\Http\Controllers\web\DiscountController;
-use App\Models\User;
-use App\Notifications\ProductNotification;
 use Illuminate\Support\Facades\Route;
 
 Route::controller(AuthController::class)->group(function () {
@@ -21,9 +19,9 @@ Route::controller(AuthController::class)->group(function () {
     // Route::get('home', 'home')->name('home.index');
 
     // ================= Auth Actions =================
-    Route::post('login', 'login')->name('login.submit');
+    Route::post('login', 'login')->middleware('throttle:5,1')->name('login.submit');
     Route::post('logout', 'logout')->middleware('auth')->name('logout');
-    Route::post('register', 'register')->name('register.submit');
+    Route::post('register', 'register')->middleware(['guest', 'throttle:5,1'])->name('register.submit');
 
     // ================= Guest Only =================
     Route::middleware('guest')->group(function () {
@@ -31,29 +29,23 @@ Route::controller(AuthController::class)->group(function () {
         Route::get('register', 'showRegister')->name('register.show');
 
         Route::get('show-otp', 'showOtp')->name('otp.showOtp');
-        Route::post('verify-otp', 'verify')->name('otp.verify');
+        Route::post('verify-otp', 'verify')->middleware('throttle:10,1')->name('otp.verify');
+        Route::post('otp/resend', 'resendRegistrationOtp')->middleware('throttle:5,1')->name('otp.resend');
 
 
         Route::get('forget-password', 'showForgetPassword')->name('forget-password.show');
         Route::get('otp-reset-password', 'otpResetPassword')->name('otp-reset-password.show');
-        Route::post('otp-forget-password', 'otpForgetPassword')->name('otp-forget-password.submit');
+        Route::post('otp-forget-password', 'otpForgetPassword')->middleware('throttle:5,1')->name('otp-forget-password.submit');
+        Route::post('password/otp/resend', 'resendPasswordOtp')->middleware('throttle:5,1')->name('password.otp.resend');
 
 
 
         Route::get('new-password', 'newPassword')->name('new-password.show');
-        Route::post('update-new-password', 'updateNewPassword')->name('update-new-password.submit');
+        Route::post('update-new-password', 'updateNewPassword')->middleware('throttle:5,1')->name('update-new-password.submit');
 
-        Route::post('update-password', 'updatePassword')->name('update-password.submit');
+        Route::post('update-password', 'updatePassword')->middleware('throttle:10,1')->name('update-password.submit');
 
     });
-
-    // ================= Password Reset (Auth + OTP Verified) =================
-
-    // Route::middleware('auth')->group(function () {
-    //     Route::get('forget-password', 'showForgetPassword')->name('forget-password.show');
-    //     Route::post('otp-forget-password', 'otpForgetPassword')->name('otp-forget-password.submit');
-
-    // });
 
 });
 

@@ -3,9 +3,10 @@
 namespace App\Http\Controllers\web\Profile;
 
 use App\Http\Controllers\Controller;
-use App\Models\Order;
 use App\Services\DiscountService;
-use App\Services\UserService;
+use App\Services\Orders\OrderHistoryService;
+use App\Services\Profile\ProfileService;
+use Illuminate\Validation\Rule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,16 +15,14 @@ use Illuminate\View\View;
 class UserController extends Controller
 {
 
-    protected UserService $userService;
+    public function __construct(
+        private readonly ProfileService $profileService,
+        private readonly OrderHistoryService $orderHistoryService,
+    ) {}
 
-    public function __construct(UserService $userService)
+    public function profilePage(Request $request, DiscountService $discountService): View
     {
-        $this->userService = $userService;
-    }
-
-    public function profilePage(DiscountService $discountService): View
-    {
-        $data = $this->userService->getProfile();
+        $data = $request->user();
         $coupons = $discountService->availableCoupons();
 
         return view('web.profile.index', compact('data', 'coupons'));
@@ -34,12 +33,9 @@ class UserController extends Controller
     {
         return view('web.profile.update');
     }
-    public function showOrders():View
+    public function showOrders(Request $request): View
     {
-        $orders = Order::with(['items.product', 'payment'])
-            ->where('user_id', auth()->id())
-            ->latest() // ترتيب من الأحدث للأقدم
-            ->get();
+        $orders = $this->orderHistoryService->forUser($request->user());
 
 
         return view('web.orders.index', compact('orders'));
@@ -48,7 +44,7 @@ class UserController extends Controller
     {
         $data = $request->validate([
             'name' => 'required|string',
-            'email' => 'required|email',
+            'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($request->user()->getKey())],
             'phone' => 'required|string',
             'birth_date' => 'required|date',
             'address' => 'required|string',
@@ -66,16 +62,16 @@ class UserController extends Controller
             $data['photo'] = 'images/user/' . $photoName;
         }
 
-        $user = $this->userService->updateProfile($data);
+        $this->profileService->update($request->user(), $data);
 
-        return redirect()->back()->with('user');
+        return redirect()->back()->with('success', 'Your profile has been updated.');
     }
 
-    public function userOrder():JsonResponse
+    public function userOrder(Request $request): JsonResponse
     {
         return response()->json([
             'status' => 'success',
-            'data' => $this->userService->getUserOrders()
+            'data' => $this->orderHistoryService->forUser($request->user()),
         ]);
     }
 

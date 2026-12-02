@@ -3,192 +3,138 @@
 @section('title', $data->name . ' | Foodify')
 
 @section('content')
-
-@php
-    $imageValue = trim((string) $data->image);
-
-    $imagePath = ltrim(
-        str_replace('\\', '/', $imageValue),
-        '/'
-    );
-
-    // Normalize common paths saved in the database.
-    while (
-        str_starts_with($imagePath, 'storage/')
-        || str_starts_with($imagePath, 'public/')
-    ) {
-        $imagePath = substr(
-            $imagePath,
-            strpos($imagePath, '/') + 1
-        );
-    }
-
-    // Default image, which must exist in public/images/products.
-    $imageUrl = asset('images/products/image1.jpg');
-
-    // External image URL.
-    if (
-        filter_var($imageValue, FILTER_VALIDATE_URL)
-    ) {
-        $imageUrl = $imageValue;
-    } elseif ($imagePath !== '') {
-        // Images stored through Laravel's public disk.
-        if (\Illuminate\Support\Facades\Storage::disk('public')->exists($imagePath)) {
-            $imageUrl = \Illuminate\Support\Facades\Storage::disk('public')->url($imagePath);
-        }
-        // Images stored directly inside the public directory.
-        elseif (is_file(public_path($imagePath))) {
-            $imageUrl = asset($imagePath);
-        }
-    }
-
-    $ingredients = $data->ingredients;
-
-    if (is_string($ingredients)) {
-        $decodedIngredients = json_decode($ingredients, true);
-
-        $ingredients = is_array($decodedIngredients)
-            ? $decodedIngredients
-            : explode(',', $ingredients);
-    }
-
-    if ($ingredients instanceof \Illuminate\Support\Collection) {
-        $ingredients = $ingredients->all();
-    }
-
-    $ingredients = collect(is_array($ingredients) ? $ingredients : [])
-        ->map(function ($ingredient, $key) {
-            if (is_array($ingredient)) {
-                $name = $ingredient['name'] ?? $ingredient['ingredient'] ?? null;
-                $property = $ingredient['property'] ?? null;
-
-                if ($name !== null) {
-                    return trim(
-                        (string) $name
-                        . ($property ? ' - ' . (string) $property : '')
-                    );
+    @php
+        $ingredients = collect(is_array($data->ingredients) ? $data->ingredients : [])
+            ->map(function ($ingredient, $key) {
+                if (is_array($ingredient)) {
+                    $name = $ingredient['name'] ?? $ingredient['ingredient'] ?? null;
+                    $detail = $ingredient['property'] ?? null;
+                    return $name ? trim((string) $name . ($detail ? ' · ' . (string) $detail : '')) : null;
                 }
 
-                $values = array_filter(
-                    $ingredient,
-                    fn ($value) => is_scalar($value)
-                        && trim((string) $value) !== ''
-                );
+                if (! is_scalar($ingredient)) {
+                    return null;
+                }
 
-                return implode(', ', array_map('strval', $values));
-            }
+                $value = trim((string) $ingredient);
+                return $value !== '' ? (is_string($key) ? $key . ': ' : '') . $value : null;
+            })
+            ->filter()
+            ->values();
+    @endphp
 
-            if (! is_scalar($ingredient)) {
-                return null;
-            }
-
-            $value = trim((string) $ingredient);
-
-            return is_string($key) && $value !== ''
-                ? $key . ': ' . $value
-                : $value;
-        })
-        ->filter(fn ($ingredient) => is_string($ingredient) && $ingredient !== '')
-        ->values();
-@endphp
-
-
-    <div class="mx-auto max-w-5xl px-4 sm:px-6">
-        <nav aria-label="Breadcrumb" class="mb-5">
-            <a
-                href="{{ $data->category ? route('category.show', $data->category->id) : route('category.index') }}"
-                class="inline-flex min-h-9 items-center gap-2 rounded-md text-sm font-medium text-stone-500 transition hover:text-[#35523b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#35523b]"
-            >
-                <span aria-hidden="true">←</span>
-                Back to menu
-            </a>
+    <div class="page-container product-detail-page">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+            <a href="{{ route('category.index') }}">Menu</a>
+            <span aria-hidden="true">/</span>
+            @if($data->category)
+                <a href="{{ route('category.show', $data->category) }}">{{ $data->category->name }}</a>
+                <span aria-hidden="true">/</span>
+            @endif
+            <span aria-current="page">{{ $data->name }}</span>
         </nav>
 
-        <article class="grid overflow-hidden rounded-2xl border border-[#e8e5dc] bg-white md:grid-cols-2">
-            <div class="relative aspect-[4/3] overflow-hidden bg-[#f0eee8] sm:aspect-[16/10] md:aspect-auto md:min-h-[400px]">
-                <img
-                    src="{{ $imageUrl }}"
-                    alt="{{ $data->name }}"
-                    class="absolute inset-0 h-full w-full object-cover"
-                    fetchpriority="high"
-                >
+        <article class="product-detail">
+            <div class="product-detail__visual">
+                <img src="{{ $data->image_url }}" alt="{{ $data->name }}" fetchpriority="high" width="1000" height="850">
+                <span class="product-detail__image-label">Prepared fresh for you</span>
             </div>
-
-            <div class="flex flex-col p-5 sm:p-7 lg:p-9">
-                @if ($data->category)
-                    <a
-                        href="{{ route('category.show', $data->category->id) }}"
-                        class="w-fit text-xs font-semibold uppercase tracking-[0.12em] text-[#71816b] transition hover:text-[#35523b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#35523b]"
-                    >
-                        {{ $data->category->name }}
-                    </a>
+            <div class="product-detail__content">
+                @if($data->category)
+                    <a href="{{ route('category.show', $data->category) }}" class="eyebrow product-detail__category">{{ $data->category->name }}</a>
                 @endif
+                <p class="product-detail__overline">A Foodify favourite</p>
+                <h1>{{ $data->name }}</h1>
+                <p class="product-detail__description">{{ $data->description ?: 'Made with care, served fresh, and ready to become your new favourite.' }}</p>
 
-                <h1 class="mt-2 text-2xl font-semibold leading-tight tracking-tight text-[#292c25] sm:text-3xl">
-                    {{ $data->name }}
-                </h1>
+                <div class="product-detail__facts">
+                    @if(filled($data->kcal))
+                        <span><strong>{{ $data->kcal }}</strong><small>Calories</small></span>
+                    @endif
+                    @if(is_numeric($data->review) && (float) $data->review > 0)
+                        <span><strong>★ {{ number_format((float) $data->review, 1) }}</strong><small>Customer rating</small></span>
+                    @endif
+                    <span><strong>Fresh</strong><small>Made to order</small></span>
+                </div>
 
-                <p class="mt-4 flex items-baseline gap-2 text-[#35523b]">
-                    <span class="text-2xl font-semibold tracking-tight">{{ number_format((float) $data->price, 2) }}</span>
-                    <span class="text-sm font-medium text-stone-500">EGP</span>
-                </p>
-
-                @if (filled($data->description))
-                    <section class="mt-5">
-                        <h2 class="text-sm font-semibold text-stone-800">About this dish</h2>
-                        <p class="mt-2 whitespace-pre-line text-sm leading-6 text-stone-600">{{ $data->description }}</p>
-                    </section>
-                @endif
-
-                @if (filled($data->kcal) || (is_numeric($data->review) && (float) $data->review > 0))
-                    <dl class="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t border-[#eeece5] pt-4 text-sm">
-                        @if (filled($data->kcal))
-                            <div class="flex items-baseline gap-2">
-                                <dt class="text-stone-500">Calories</dt>
-                                <dd class="font-medium text-stone-800">{{ $data->kcal }} kcal</dd>
-                            </div>
-                        @endif
-                        @if (is_numeric($data->review) && (float) $data->review > 0)
-                            <div class="flex items-baseline gap-2">
-                                <dt class="text-stone-500">Rating</dt>
-                                <dd class="font-medium text-stone-800">{{ number_format((float) $data->review, 1) }} / 5</dd>
-                            </div>
-                        @endif
-                    </dl>
-                @endif
-
-                @if ($ingredients->isNotEmpty())
-                    <section class="mt-5 border-t border-[#eeece5] pt-4">
-                        <h2 class="text-sm font-semibold text-stone-800">Ingredients</h2>
-                        <ul class="mt-2 space-y-1 text-sm leading-6 text-stone-600">
-                            @foreach ($ingredients as $ingredient)
+                @if($ingredients->isNotEmpty())
+                    <div class="product-detail__ingredients">
+                        <h2>What goes into it</h2>
+                        <ul>
+                            @foreach($ingredients as $ingredient)
                                 <li>{{ $ingredient }}</li>
                             @endforeach
                         </ul>
-                    </section>
+                    </div>
                 @endif
 
-                <div class="mt-auto pt-7">
+                <div class="product-detail__buy-row">
+                    <div class="product-detail__price">
+                        <strong>{{ number_format((float) $data->price, 2) }}</strong>
+                        <span>EGP</span>
+                    </div>
                     @auth
-                        <form action="{{ route('cart.add', $data->id) }}" method="POST">
+                        <form action="{{ route('cart.add', $data->id) }}" method="POST" data-async-form="cart">
                             @csrf
-                            <button
-                                type="submit"
-                                class="min-h-11 w-full rounded-lg bg-[#35523b] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#293f2e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#35523b]"
-                            >
-                                Add to cart
-                            </button>
+                            <button type="submit" class="button button--primary button--buy">Add to bag <span aria-hidden="true">↗</span></button>
                         </form>
                     @else
-                        <a
-                            href="{{ route('login.show') }}"
-                            class="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#35523b] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#293f2e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#35523b]"
-                        >
-                            Log in to order
-                        </a>
+                        <a href="{{ route('login.show') }}" class="button button--primary button--buy">Log in to order <span aria-hidden="true">↗</span></a>
                     @endauth
                 </div>
+                <p class="product-detail__footnote">No fuss. Just good food, made fresh.</p>
             </div>
         </article>
+
+        @if($relatedProducts->isNotEmpty())
+            <section class="related-section" aria-labelledby="related-heading">
+                <div class="section-intro section-intro--split">
+                    <div>
+                        <p class="eyebrow">Stay in the same flavour lane</p>
+                        <h2 id="related-heading" class="section-title">More from {{ $data->category?->name ?? 'the menu' }}.</h2>
+                    </div>
+                    @if($data->category)
+                        <a href="{{ route('category.show', $data->category) }}" class="underlined-link">View category <span aria-hidden="true">↗</span></a>
+                    @endif
+                </div>
+                <div class="related-slider-shell" data-swiper-section>
+                    <div class="rail-nav related-slider-nav">
+                        <button type="button" class="swiper-nav-button" data-swiper-prev aria-label="Previous related dish">←</button>
+                        <button type="button" class="swiper-nav-button" data-swiper-next aria-label="Next related dish">→</button>
+                    </div>
+                    <div class="swiper food-swiper" data-swiper="products">
+                        <div class="swiper-wrapper">
+                            @foreach($relatedProducts as $product)
+                                <div class="swiper-slide"><x-product-card :product="$product" /></div>
+                            @endforeach
+                        </div>
+                    </div>
+                    <div class="swiper-pagination rail-pagination" aria-label="Related dishes pages"></div>
+                </div>
+            </section>
+        @endif
+
+        @if($recommendedProducts->isNotEmpty())
+            <section class="related-section related-section--recommendations" aria-labelledby="recommended-heading">
+                <div class="section-intro">
+                    <p class="eyebrow">A few more worth trying</p>
+                    <h2 id="recommended-heading" class="section-title">You might like these too.</h2>
+                </div>
+                <div class="related-slider-shell" data-swiper-section>
+                    <div class="rail-nav related-slider-nav">
+                        <button type="button" class="swiper-nav-button" data-swiper-prev aria-label="Previous recommended dish">←</button>
+                        <button type="button" class="swiper-nav-button" data-swiper-next aria-label="Next recommended dish">→</button>
+                    </div>
+                    <div class="swiper food-swiper" data-swiper="products">
+                        <div class="swiper-wrapper">
+                            @foreach($recommendedProducts as $product)
+                                <div class="swiper-slide"><x-product-card :product="$product" badge="Popular pick" /></div>
+                            @endforeach
+                        </div>
+                    </div>
+                    <div class="swiper-pagination rail-pagination" aria-label="Recommended dishes pages"></div>
+                </div>
+            </section>
+        @endif
     </div>
 @endsection
