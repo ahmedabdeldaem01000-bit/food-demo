@@ -24,7 +24,7 @@
                     <span class="inline-flex min-w-5 items-center justify-center rounded-full bg-[#245a38] px-1.5 py-0.5 text-xs font-bold text-white">{{ $cartCount }}</span>
                 </a>
                 <a href="{{ route('notification.index') }}" class="relative inline-flex h-10 items-center rounded-xl px-2.5 text-sm font-semibold text-slate-700 transition hover:bg-[#f2f5f0]" aria-label="Notifications, {{ $unreadCount }} unread">
-                    <span aria-hidden="true">Alerts</span>
+                    <span aria-hidden="true">Notifications</span>
                     @if($unreadCount > 0)
                         <span class="ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-[#b54736] px-1.5 py-0.5 text-xs font-bold text-white">{{ $unreadCount }}</span>
                     @endif

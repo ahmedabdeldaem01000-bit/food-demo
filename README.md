@@ -9,7 +9,7 @@
 
 ## Foodify application setup
 
-The application uses Laravel 11, Filament 5, Spatie Permission, Laravel Reverb, and the database queue. The customer storefront is served from `/home`; the admin panel is at `/admin`.
+The application uses Laravel 12 (locked at v12.70.1), Filament 5 (locked at v5.10.3), Spatie Permission, Laravel Reverb, and the database queue. The customer storefront is served from `/home`; the admin panel is at `/admin`.
 
 ### Database and queued work
 
@@ -36,7 +36,7 @@ The coupon flow connects the existing Filament admin panel, the authenticated st
 3. The checkout service reads product prices from the database, revalidates the coupon, calculates the payable amount, and stores an order snapshot.
 4. PayPal receives that server-calculated amount. The capture callback or a signature-verified webhook records a successful payment and consumes one coupon use.
 
-The installed project is Laravel **11.57.0** with Filament **5.0** and `srmklive/paypal` **3.x** (the dependency constraint is `^3.0`). It is not Laravel 12.
+The committed `composer.lock` resolves Laravel **12.70.1**, Filament **5.10.3**, and `srmklive/paypal` **3.x** (the dependency constraint is `^3.0`).
 
 ### 2. Issues identified in the existing flow
 
@@ -298,7 +298,7 @@ The latest focused run passed the account visibility, unavailable/empty state, a
 
 ### Filament Admin Panel
 
-The admin panel uses the installed Laravel 11.57 and Filament 5 stack at `/admin`. Resource and page discovery was already enabled in `AdminPanelProvider`; the existing Products, Orders, Users, Discounts, and Filament Shield Roles resources were not missing from discovery. The issue was authorization: Product, Order, User, and Role policies require Spatie permissions such as `ViewAny:Product`, but the existing `admin` role had not been granted them. The Discount policy allowed the `admin` role directly, so Discounts was the only visible resource. The categories and payments tables had models but no Filament resources; those resources and the reports page were added without adding schema.
+The admin panel uses the locked Laravel 12.70.1 and Filament 5.10.3 stack at `/admin`. Resource and page discovery was already enabled in `AdminPanelProvider`; the existing Products, Orders, Users, Discounts, and Filament Shield Roles resources were not missing from discovery. The issue was authorization: Product, Order, User, and Role policies require Spatie permissions such as `ViewAny:Product`, but the existing `admin` role had not been granted them. The Discount policy allowed the `admin` role directly, so Discounts was the only visible resource. The categories and payments tables had models but no Filament resources; those resources and the reports page were added without adding schema.
 
 `FilamentAdminPermissionsSeeder` now declares the managed permission names, while `RoleSeeder` creates the four existing application roles and assigns managed permissions. Neither seeder promotes an existing customer. The `admin` and `employee` roles may enter Filament; policies and page/widget authorization then restrict each role's routes and data. Ordinary customers and drivers are denied panel access.
 

@@ -1,56 +1,55 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class ProductRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
-    /**
-     * Get the error messages for the defined validation rules.
-     *
-     * @return array<string, string>
+     * @return array<string, array<mixed>|string>
      */
     public function rules(): array
     {
+        $image = config('media.images.product');
+
         return [
-            'name' => 'required|string|max:255',
-            'image' => 'nullable',
-            'description' => 'required|string',
-            'ingredients' => 'required|array',
-            'ingredients.*.name' => 'required|string',
-            'kcal' => 'required|string',
-            'review' => 'nullable|string',
-            'price' => 'required|numeric',
-            'category_id' => 'required|exists:categories,id',
+            'name' => ['required', 'string', 'max:255'],
+            'image' => [
+                'nullable',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:'.(int) $image['max_upload_kilobytes'],
+                Rule::dimensions()
+                    ->maxWidth((int) $image['max_upload_width'])
+                    ->maxHeight((int) $image['max_upload_height']),
+            ],
+            'description' => ['required', 'string'],
+            'ingredients' => ['required', 'array'],
+            'ingredients.*.name' => ['required', 'string'],
+            'kcal' => ['required', 'string'],
+            'review' => ['nullable', 'string'],
+            'price' => ['required', 'numeric'],
+            'category_id' => ['required', 'exists:categories,id'],
         ];
     }
 
-
-     /**
-     * Get the error messages for the defined validation rules.
-     *
-     * @return array<string, string>
-     */
+    /** @return array<string, string> */
     public function messages(): array
     {
         return [
             'name.required' => 'اسم المنتج مطلوب.',
-            'image.required' => 'يجب رفع صورة المنتج.',
             'image.image' => 'الملف المرفوع يجب أن يكون صورة.',
+            'image.max' => 'حجم الصورة يجب ألا يتجاوز 5 ميجابايت.',
+            'image.dimensions' => 'أبعاد الصورة أكبر من الحد المسموح.',
             'description.required' => 'الوصف مطلوب.',
             'ingredients.required' => 'المكونات مطلوبة.',
             'kcal.required' => 'عدد السعرات مطلوب.',

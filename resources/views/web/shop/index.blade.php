@@ -19,6 +19,10 @@
                     <x-product-card :product="$product" />
                 @endforeach
             </div>
+
+            <div class="mt-8">
+                {{ $products->links() }}
+            </div>
         @else
             <div class="surface px-6 py-12 text-center">
                 <h2 class="font-semibold text-slate-800">No dishes in this category yet.</h2>

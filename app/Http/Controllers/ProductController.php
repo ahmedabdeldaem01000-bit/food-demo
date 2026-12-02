@@ -5,17 +5,16 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ProductRequest;
 use App\Http\Requests\UpdateProductRequest;
 use App\Models\Product;
-use App\Services\ProductService;
+use App\Services\Catalog\ProductService;
+use App\Services\Catalog\ProductQueryService;
 use Illuminate\Http\JsonResponse;
 
 class ProductController extends Controller
 {
-    protected ProductService $productService;
-
-    public function __construct(ProductService $productService)
-    {
-        $this->productService = $productService;
-    }
+    public function __construct(
+        private readonly ProductService $productService,
+        private readonly ProductQueryService $productQueries,
+    ) {}
     public function index():JsonResponse
     {
         $product = Product::query()->latest()->paginate(10);
@@ -29,7 +28,7 @@ class ProductController extends Controller
     {
         try {
 
-            $product = $this->productService->createProduct($request);
+            $product = $this->productService->createProduct($request->validated(), $request->file('image'));
 
             return response()->json([
                 'success' => true,
@@ -51,7 +50,7 @@ class ProductController extends Controller
     {
         try {
 
-            $updated = $this->productService->updateProduct($request, $product);
+            $updated = $this->productService->updateProduct($request->validated(), $product, $request->file('image'));
 
             return response()->json([
                 'success' => true,
@@ -82,7 +81,7 @@ class ProductController extends Controller
     {
 
 
-        $topProducts = $this->productService->Rating();
+        $topProducts = $this->productQueries->topRated();
         return response()->json([
             'status' => 'success',
             'data' => $topProducts,
@@ -90,7 +89,7 @@ class ProductController extends Controller
     }
     public function CategoryPage():JsonResponse
     {
-        $category = $this->productService->AllCategories();
+        $category = $this->productQueries->allCategories();
         return response()->json($category);
     }
 
@@ -98,7 +97,7 @@ class ProductController extends Controller
     public function productsByCategory(string $id):JsonResponse
     {
 
-        $category = $this->productService->CategoryById($id);
+        $category = $this->productQueries->categoryById((int) $id);
 
 
         return response()->json([

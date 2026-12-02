@@ -3,61 +3,95 @@
 @section('title', $data->name . ' | Foodify')
 
 @section('content')
-    @php
-        $imagePath = ltrim(str_replace('\\', '/', (string) $data->image), '/');
 
-        while (str_starts_with($imagePath, 'storage/') || str_starts_with($imagePath, 'public/')) {
-            $imagePath = substr($imagePath, strpos($imagePath, '/') + 1);
+@php
+    $imageValue = trim((string) $data->image);
+
+    $imagePath = ltrim(
+        str_replace('\\', '/', $imageValue),
+        '/'
+    );
+
+    // Normalize common paths saved in the database.
+    while (
+        str_starts_with($imagePath, 'storage/')
+        || str_starts_with($imagePath, 'public/')
+    ) {
+        $imagePath = substr(
+            $imagePath,
+            strpos($imagePath, '/') + 1
+        );
+    }
+
+    // Default image, which must exist in public/images/products.
+    $imageUrl = asset('images/products/image1.jpg');
+
+    // External image URL.
+    if (
+        filter_var($imageValue, FILTER_VALIDATE_URL)
+    ) {
+        $imageUrl = $imageValue;
+    } elseif ($imagePath !== '') {
+        // Images stored through Laravel's public disk.
+        if (\Illuminate\Support\Facades\Storage::disk('public')->exists($imagePath)) {
+            $imageUrl = \Illuminate\Support\Facades\Storage::disk('public')->url($imagePath);
         }
-
-        $imageUrl = $imagePath !== '' && \Illuminate\Support\Facades\Storage::disk('public')->exists($imagePath)
-            ? \Illuminate\Support\Facades\Storage::disk('public')->url($imagePath)
-            : asset('images/products/image1.jpg');
-
-        $ingredients = $data->ingredients;
-
-        if (is_string($ingredients)) {
-            $decodedIngredients = json_decode($ingredients, true);
-            $ingredients = is_array($decodedIngredients)
-                ? $decodedIngredients
-                : explode(',', $ingredients);
+        // Images stored directly inside the public directory.
+        elseif (is_file(public_path($imagePath))) {
+            $imageUrl = asset($imagePath);
         }
+    }
 
-        if ($ingredients instanceof \Illuminate\Support\Collection) {
-            $ingredients = $ingredients->all();
-        }
+    $ingredients = $data->ingredients;
 
-        $ingredients = collect(is_array($ingredients) ? $ingredients : [])
-            ->map(function ($ingredient, $key) {
-                if (is_array($ingredient)) {
-                    $name = $ingredient['name'] ?? $ingredient['ingredient'] ?? null;
-                    $property = $ingredient['property'] ?? null;
+    if (is_string($ingredients)) {
+        $decodedIngredients = json_decode($ingredients, true);
 
-                    if ($name !== null) {
-                        return trim((string) $name . ($property ? ' - ' . (string) $property : ''));
-                    }
+        $ingredients = is_array($decodedIngredients)
+            ? $decodedIngredients
+            : explode(',', $ingredients);
+    }
 
-                    $values = array_filter(
-                        $ingredient,
-                        fn ($value) => is_scalar($value) && trim((string) $value) !== ''
+    if ($ingredients instanceof \Illuminate\Support\Collection) {
+        $ingredients = $ingredients->all();
+    }
+
+    $ingredients = collect(is_array($ingredients) ? $ingredients : [])
+        ->map(function ($ingredient, $key) {
+            if (is_array($ingredient)) {
+                $name = $ingredient['name'] ?? $ingredient['ingredient'] ?? null;
+                $property = $ingredient['property'] ?? null;
+
+                if ($name !== null) {
+                    return trim(
+                        (string) $name
+                        . ($property ? ' - ' . (string) $property : '')
                     );
-
-                    return implode(', ', array_map('strval', $values));
                 }
 
-                if (! is_scalar($ingredient)) {
-                    return null;
-                }
+                $values = array_filter(
+                    $ingredient,
+                    fn ($value) => is_scalar($value)
+                        && trim((string) $value) !== ''
+                );
 
-                $value = trim((string) $ingredient);
+                return implode(', ', array_map('strval', $values));
+            }
 
-                return is_string($key) && $value !== ''
-                    ? $key . ': ' . $value
-                    : $value;
-            })
-            ->filter(fn ($ingredient) => is_string($ingredient) && $ingredient !== '')
-            ->values();
-    @endphp
+            if (! is_scalar($ingredient)) {
+                return null;
+            }
+
+            $value = trim((string) $ingredient);
+
+            return is_string($key) && $value !== ''
+                ? $key . ': ' . $value
+                : $value;
+        })
+        ->filter(fn ($ingredient) => is_string($ingredient) && $ingredient !== '')
+        ->values();
+@endphp
+
 
     <div class="mx-auto max-w-5xl px-4 sm:px-6">
         <nav aria-label="Breadcrumb" class="mb-5">

@@ -2,30 +2,36 @@
 
 namespace Database\Factories;
 
-use App\Models\Product;
+use App\Models\Order;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use RuntimeException;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Order>
+ * @extends Factory<Order>
  */
 class OrderFactory extends Factory
 {
-    /**
-     * Define the model's default state.
-     *
-     * @return array<string, mixed>
-     */
     public function definition(): array
     {
-         return [
-            'user_id' => User::inRandomOrder()->first()->id,
-            // 'product_id' => Product::inRandomOrder()->first()->id,
-            'amount' => $this->faker->numberBetween(1, 5),
+        $userId = User::query()->inRandomOrder()->value('id');
+
+        if ($userId === null) {
+            throw new RuntimeException(
+                'Cannot create an order because no users exist. Run UsersSeeder first.'
+            );
+        }
+
+        return [
+            'user_id' => $userId,
+            'amount' => fake()->numberBetween(1, 5),
             'currency' => 'USD',
-            'status' => $this->faker->randomElement(['pending', 'completed', 'canceled']),
-            'stripe_session_id' => $this->faker->uuid(),
+            'status' => fake()->randomElement([
+                'pending',
+                'completed',
+                'canceled',
+            ]),
+            'stripe_session_id' => fake()->uuid(),
         ];
-       
     }
 }

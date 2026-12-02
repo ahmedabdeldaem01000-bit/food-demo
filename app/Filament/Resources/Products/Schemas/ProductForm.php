@@ -45,6 +45,11 @@ class ProductForm
                 Section::make('Image and pricing')->schema([
                     FileUpload::make('image')
                         ->image()
+                        ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                        ->maxSize((int) config('media.images.product.max_upload_kilobytes'))
+                        ->automaticallyResizeImagesMode('contain')
+                        ->automaticallyResizeImagesToWidth((string) config('media.images.product.max_dimension'))
+                        ->automaticallyResizeImagesToHeight((string) config('media.images.product.max_dimension'))
                         ->maxParallelUploads(1)
                         ->imageEditor()
                         ->directory('images/products')

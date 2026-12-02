@@ -9,9 +9,7 @@ class UsersSeeder extends Seeder
 {
     public function run(): void
     {
-        if (! config('demo.enabled') || app()->environment('production')) {
-            return;
-        }
+   
 
         $this->createConfiguredUser('admin');
         $this->createConfiguredUser('employee');

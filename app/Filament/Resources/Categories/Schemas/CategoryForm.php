@@ -20,6 +20,11 @@ class CategoryForm
                         ->unique(ignoreRecord: true),
                     FileUpload::make('image')
                         ->image()
+                        ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                        ->maxSize((int) config('media.images.category.max_upload_kilobytes'))
+                        ->automaticallyResizeImagesMode('contain')
+                        ->automaticallyResizeImagesToWidth((string) config('media.images.category.max_dimension'))
+                        ->automaticallyResizeImagesToHeight((string) config('media.images.category.max_dimension'))
                         ->imageEditor()
                         ->disk('public')
                         ->directory('images/categories')

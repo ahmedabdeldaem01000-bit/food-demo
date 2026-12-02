@@ -12,22 +12,18 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Permissions must exist before assigning them to roles.
         $this->call([
-            // PermissionsSeeder::class,
             RoleSeeder::class,
+        ]);
+
+ 
+
+        $this->call([
             UsersSeeder::class,
         ]);
 
-        // Never seed demo business data in production.
-        if (
-            app()->environment('production')
-            || ! config('demo.enabled', false)
-        ) {
-            return;
-        }
+    
 
-        // Preserve existing business data.
         $hasBusinessData = Category::query()->exists()
             || Product::query()->exists()
             || Order::query()->exists()
@@ -37,7 +33,6 @@ class DatabaseSeeder extends Seeder
             return;
         }
 
-        // 2. Seed demo business data in dependency order.
         $this->call([
             CategoriesSeeder::class,
             ProductSeeder::class,

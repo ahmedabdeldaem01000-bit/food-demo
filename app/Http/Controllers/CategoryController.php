@@ -1,30 +1,52 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Http\Requests\CategoryRequest;
 use App\Models\Category;
+use App\Services\Media\PublicImageStorage;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\UploadedFile;
+use Throwable;
 
 class CategoryController extends Controller
 {
     public function index(): JsonResponse
     {
-        $categories = Category::get();
-        return response()->json(['success' => true, 'data' => $categories], 200);
+        $categories = Category::query()
+            ->orderBy('name')
+            ->get();
+
+        return response()->json(['success' => true, 'data' => $categories]);
     }
 
-    // Create category
-    public function store(CategoryRequest $request): JsonResponse
+    public function store(CategoryRequest $request, PublicImageStorage $imageStorage): JsonResponse
     {
         $data = $request->validated();
+        $image = $request->file('image');
+        unset($data['image']);
 
-        if ($request->hasFile('image')) {
-            $data['image'] = $request->file('image')->store('categories', 'public');
+        $imagePath = $image instanceof UploadedFile
+            ? $imageStorage->store(
+                $image,
+                'images/categories',
+                (int) config('media.images.category.max_dimension', 1200),
+            )
+            : null;
+
+        if ($imagePath !== null) {
+            $data['image'] = $imagePath;
         }
 
-        $category = Category::query()->create($data);
+        try {
+            $category = Category::query()->create($data);
+        } catch (Throwable $exception) {
+            $imageStorage->delete($imagePath);
+
+            throw $exception;
+        }
 
         return response()->json([
             'success' => true,
@@ -33,45 +55,58 @@ class CategoryController extends Controller
         ], 201);
     }
 
-    // Update category
-    public function update(CategoryRequest $request, Category $category): JsonResponse
-    {
+    public function update(
+        CategoryRequest $request,
+        Category $category,
+        PublicImageStorage $imageStorage,
+    ): JsonResponse {
         $data = $request->validated();
+        $image = $request->file('image');
+        unset($data['image']);
 
-        if ($request->hasFile('image')) {
-            if ($category['image']) {
-                Storage::disk('public')->delete($category['image']);
-            }
-            $data['image'] = $request->file('image')->store('categories', 'public');
-        } else {
-            $data['image'] = $category['image'];
+        $previousImagePath = $category->image;
+        $newImagePath = $image instanceof UploadedFile
+            ? $imageStorage->store(
+                $image,
+                'images/categories',
+                (int) config('media.images.category.max_dimension', 1200),
+            )
+            : null;
+
+        if ($newImagePath !== null) {
+            $data['image'] = $newImagePath;
         }
 
-        $category->update($data);
+        try {
+            $category->update($data);
+        } catch (Throwable $exception) {
+            $imageStorage->delete($newImagePath);
+
+            throw $exception;
+        }
+
+        if ($newImagePath !== null) {
+            $imageStorage->delete($previousImagePath);
+        }
 
         return response()->json([
             'success' => true,
             'message' => 'تم تحديث التصنيف بنجاح ✅',
-            'data' => $category
+            'data' => $category->refresh(),
         ]);
     }
 
-
-    // Delete category
-    public function destroy(string $id): JsonResponse
+    public function destroy(string $id, PublicImageStorage $imageStorage): JsonResponse
     {
         $category = Category::query()->findOrFail($id);
-
-        // حذف الصورة لو موجودة
-        if ($category['image'] && Storage::disk('public')->exists($category['image'])) {
-            Storage::disk('public')->delete($category['image']);
-        }
+        $imagePath = $category->image;
 
         $category->delete();
+        $imageStorage->delete($imagePath);
 
         return response()->json([
             'success' => true,
             'message' => 'تم حذف التصنيف بنجاح ✅',
-        ], 200);
+        ]);
     }
 }

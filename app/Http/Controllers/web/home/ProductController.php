@@ -4,7 +4,7 @@ namespace App\Http\Controllers\web\Home;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
-use App\Services\HomeService;
+use App\Services\Storefront\HomeService;
 
 use Illuminate\Http\Request;
 use Illuminate\View\View;

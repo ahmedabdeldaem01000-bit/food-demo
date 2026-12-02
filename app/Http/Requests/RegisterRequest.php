@@ -25,7 +25,7 @@ class RegisterRequest extends FormRequest
         'name' => 'required|string|max:255',
         'email' => 'required|email|unique:users,email',
         'password' => 'required|min:8',
-        'phone' => 'required|string|min:10',
+        'phone' => 'required|string|min:10|unique:users,phone',
     ];
     }
 }

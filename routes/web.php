@@ -3,11 +3,11 @@
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\web\NotificationController;
-use App\Http\Controllers\web\payment\PaypalController;
-use App\Http\Controllers\web\profile\UserController;
+use App\Http\Controllers\web\Payment\PaypalController;
+use App\Http\Controllers\web\Profile\UserController;
 use App\Http\Controllers\web\Auth\AuthController;
-use App\Http\Controllers\web\cart\CartController;
-use App\Http\Controllers\web\category\CategoryController;
+use App\Http\Controllers\web\Cart\CartController;
+use App\Http\Controllers\web\Category\CategoryController;
 use App\Http\Controllers\web\Favorite\FavoriteController;
 use App\Http\Controllers\web\Home\ProductController;
 use App\Http\Controllers\web\DiscountController;
@@ -63,9 +63,12 @@ Route::get('/', [ProductController::class, 'index'])->name('home');
 
 Route::get('/home', [ProductController::class, 'index'])
     ->name('home.index');
-
+Route::post(
+    '/notifications/read-all',
+    [NotificationController::class, 'markAllAsRead']
+)->middleware('auth')->name('notifications.read-all');
 Route::get('/product/{product}', [ProductController::class, 'show'])->name('product.show');
-Route::post('/paypal/webhook', [\App\Http\Controllers\web\payment\PaypalController::class, 'webhook'])
+Route::post('/paypal/webhook', [\App\Http\Controllers\web\Payment\PaypalController::class, 'webhook'])
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
 
 
@@ -91,6 +94,21 @@ Route::middleware('auth')->group(function () {
     Route::get('/paypal/cancel', [PaypalController::class, 'paymentCancel'])->name('paypal.cancel');
     Route::post('/user/fcm-token', [UserController::class, 'storeFcmToken']);
     Route::get('/notification', [NotificationController::class, 'index'])->name('notification.index');
+        Route::post(
+        '/profile/notifications/{id}/read',
+        [NotificationController::class, 'markAsRead']
+    )->name('notifications.read');
+    
+    
+    Route::delete(
+    '/profile/notifications/{id}',
+    [NotificationController::class, 'destroy']
+)->name('notifications.delete');
+
+Route::delete(
+    '/profile/notifications',
+    [NotificationController::class, 'destroyAll']
+)->name('notifications.delete-all');
     Route::get('/tracking', [LocationController::class, 'index'])->name('location.index');
     Route::post('/tracking/update', [LocationController::class, 'update'])->name('location.update');
 

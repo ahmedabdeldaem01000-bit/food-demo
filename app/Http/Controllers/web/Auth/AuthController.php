@@ -39,8 +39,11 @@ class AuthController extends Controller
         ]);
 
         if (Auth::check()) {
+            /** @var User $user */
+            $user = Auth::user();
+
             return redirect()->route(
-                Auth::user()->hasRole('admin') ? 'filament.admin.auth.login' : 'home.index'
+                $user->hasRole('admin') ? 'filament.admin.auth.login' : 'home.index'
             );
         }
 
@@ -75,8 +78,11 @@ class AuthController extends Controller
     public function showLogin():View|RedirectResponse
     {
         if (Auth::check()) {
+            /** @var User $user */
+            $user = Auth::user();
+
             return redirect()->route(
-                Auth::user()->hasRole('admin') ? 'filament.admin.auth.login' : 'home.index'
+                $user->hasRole('admin') ? 'filament.admin.auth.login' : 'home.index'
             );
         }
 
