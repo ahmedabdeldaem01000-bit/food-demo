@@ -19,9 +19,8 @@ class ProductsTable
                     ->sortable(),
 
                 ImageColumn::make('image')
-                    ->square()
-                    ->disk('public')
-                    ->url(fn ($record) => asset('storage/'.$record->image)),
+                    ->state(fn ($record): string => $record->image_url)
+                    ->square(),
 
                 TextColumn::make('kcal')
                     ->label('Calories')

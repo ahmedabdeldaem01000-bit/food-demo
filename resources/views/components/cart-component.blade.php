@@ -4,12 +4,19 @@
     <div class="flex items-center gap-4 w-full md:w-auto">
 
         <img
-            src="{{ asset('storage/'.$item->product->image) }}"
+            src="{{ $item->product->image_url }}"
+            srcset="{{ $item->product->image_srcset }}"
+            sizes="80px"
+            alt="{{ $item->product->display_name }}"
+            loading="lazy"
+            decoding="async"
+            width="80"
+            height="80"
             class="w-20 h-20 object-cover rounded-full">
 
         <div>
             <h3 class="font-semibold text-lg">
-                {{ $item->product->name }}
+                {{ $item->product->display_name }}
             </h3>
 
             <p class="text-sm text-gray-500">

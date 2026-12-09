@@ -18,8 +18,13 @@ class ProductForm
             ->components([
                 Section::make('Menu item details')->schema([
                     TextInput::make('name')
+                        ->label('Name (English)')
                         ->required()
                         ->columns(),
+                    TextInput::make('name_ar')
+                        ->label('Name (Arabic)')
+                        ->required()
+                        ->columnSpanFull(),
                     TextInput::make('slug')
                         ->disabled()
                         ->dehydrated(false),
@@ -31,15 +36,26 @@ class ProductForm
                         ->searchable()
                         ->preload(),
                     Textarea::make('description')
+                        ->label('Description (English)')
+                        ->default(null)
+                        ->columnSpanFull(),
+                    Textarea::make('description_ar')
+                        ->label('Description (Arabic)')
                         ->default(null)
                         ->columnSpanFull(),
 
                     KeyValue::make('ingredients')
-                        ->label('Ingredients')
+                        ->label('Ingredients (English)')
                         ->keyLabel('name')
                         ->valueLabel('property')
-                        ->addActionLabel('Add property')
-                        ->required()->columnSpanFull(),
+                        ->addActionLabel('Add ingredient')
+                        ->columnSpanFull(),
+                    KeyValue::make('ingredients_ar')
+                        ->label('Ingredients (Arabic)')
+                        ->keyLabel('المكون')
+                        ->valueLabel('التفاصيل')
+                        ->addActionLabel('إضافة مكون')
+                        ->columnSpanFull(),
                 ])->columns(2),
 
                 Section::make('Image and pricing')->schema([

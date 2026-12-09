@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -28,18 +29,35 @@ final class ProductQueryService
         return $query;
     }
 
+    /**
+     * @return LengthAwarePaginator<int, Product>
+     */
+    public function paginateByCategory(Category $category, int $perPage = 12): LengthAwarePaginator
+    {
+        return $this->storefrontProducts()
+            ->where('products.category_id', $category->getKey())
+            ->latest('products.created_at')
+            ->orderByDesc('products.id')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
     /** @return Collection<int, Product> */
     public function latest(int $limit = 10): Collection
     {
         return $this->storefrontProducts()
             ->latest('products.created_at')
-            ->orderBy('products.id')
+            ->orderByDesc('products.id')
             ->limit($limit)
             ->get();
     }
 
     /** @return Collection<int, Product> */
-    public function bestSelling(int $limit = 10, ?int $excludeProductId = null): Collection
+    public function bestSelling(
+        int $limit = 10,
+        ?int $excludeProductId = null,
+        array $excludeProductIds = [],
+    ): Collection
     {
         $salesByProduct = DB::table('order_items')
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
@@ -54,6 +72,8 @@ final class ProductQueryService
             })
             ->when($excludeProductId !== null, fn (Builder $query): Builder => $query
                 ->where('products.id', '<>', $excludeProductId))
+            ->when($excludeProductIds !== [], fn (Builder $query): Builder => $query
+                ->whereNotIn('products.id', $excludeProductIds))
             ->orderByDesc('product_sales.units_sold')
             ->orderBy('products.id')
             ->limit($limit)
@@ -61,11 +81,17 @@ final class ProductQueryService
     }
 
     /** @return Collection<int, Product> */
-    public function topRated(int $limit = 10, ?int $excludeProductId = null): Collection
+    public function topRated(
+        int $limit = 10,
+        ?int $excludeProductId = null,
+        array $excludeProductIds = [],
+    ): Collection
     {
         return $this->storefrontProducts()
             ->when($excludeProductId !== null, fn (Builder $query): Builder => $query
                 ->where('products.id', '<>', $excludeProductId))
+            ->when($excludeProductIds !== [], fn (Builder $query): Builder => $query
+                ->whereNotIn('products.id', $excludeProductIds))
             ->orderByDesc('products.review')
             ->orderBy('products.id')
             ->limit($limit)
@@ -76,7 +102,7 @@ final class ProductQueryService
     public function allCategories(): Collection
     {
         return Category::query()
-            ->select(['id', 'name', 'image'])
+            ->select(['id', 'name', 'name_ar', 'image'])
             ->withCount('products')
             ->orderBy('name')
             ->get();
