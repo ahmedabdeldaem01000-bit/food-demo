@@ -38,7 +38,7 @@ class UpdateProductRequest extends FormRequest
             'ingredients.*.name' => ['sometimes', 'string'],
             'kcal' => ['sometimes', 'string'],
             'review' => ['sometimes', 'string'],
-            'price' => ['sometimes', 'numeric'],
+            'price' => ['sometimes', 'numeric', 'min:0.01'],
             'category_id' => ['sometimes', 'exists:categories,id'],
         ];
     }

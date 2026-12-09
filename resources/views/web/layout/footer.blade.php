@@ -5,29 +5,29 @@
                 <img src="{{ asset('images/foodify-mark.svg') }}" alt="" width="38" height="38">
                 <span>foodify<span class="brand__dot">.</span></span>
             </a>
-            <p>Good ingredients. Thoughtful cooking. Food worth slowing down for.</p>
+            <p>{{ __('ui.footer.tagline') }}</p>
         </div>
         <div class="footer-links">
             <div>
-                <span class="footer-links__heading">Discover</span>
-                <a href="{{ route('home.index') }}">Home</a>
-                <a href="{{ route('category.index') }}">Our menu</a>
+                <span class="footer-links__heading">{{ __('ui.footer.discover') }}</span>
+                <a href="{{ route('home.index') }}">{{ __('ui.common.home') }}</a>
+                <a href="{{ route('category.index') }}">{{ __('ui.common.menu') }}</a>
             </div>
             <div>
-                <span class="footer-links__heading">Your account</span>
+                <span class="footer-links__heading">{{ __('ui.footer.account') }}</span>
                 @auth
-                    <a href="{{ route('profile.showOrders') }}">Orders</a>
-                    <a href="{{ route('favorite.showFavorite') }}">Saved dishes</a>
+                    <a href="{{ route('profile.showOrders') }}">{{ __('ui.common.orders') }}</a>
+                    <a href="{{ route('favorite.showFavorite') }}">{{ __('ui.common.saved') }}</a>
                 @else
-                    <a href="{{ route('login.show') }}">Log in</a>
-                    <a href="{{ route('register.show') }}">Create account</a>
+                    <a href="{{ route('login.show') }}">{{ __('ui.common.login') }}</a>
+                    <a href="{{ route('register.show') }}">{{ __('ui.auth.create_account') }}</a>
                 @endauth
             </div>
         </div>
     </div>
     <div class="page-container site-footer__bottom">
         <span>© {{ date('Y') }} Foodify</span>
-        <span>Made for the love of good food.</span>
+        <span>{{ __('ui.footer.made_love') }}</span>
     </div>
 </footer>
 @livewireScripts

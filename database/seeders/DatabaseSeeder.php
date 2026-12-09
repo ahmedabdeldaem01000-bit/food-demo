@@ -12,18 +12,15 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call([
-            RoleSeeder::class,
-        ]);
+        // Application roles and permissions are safe to seed in every environment.
+        $this->call(RoleSeeder::class);
 
-        // Demo accounts and sample data are enabled explicitly in config/demo.php.
+        // Accounts and sample business data must be explicitly enabled.
         if (! config('demo.enabled', false)) {
             return;
         }
 
-        $this->call([
-            UsersSeeder::class,
-        ]);
+        $this->call(UsersSeeder::class);
 
         $hasBusinessData = Category::query()->exists()
             || Product::query()->exists()

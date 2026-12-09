@@ -66,7 +66,11 @@ final class ForgetPasswordController extends Controller
         }
 
         $user = User::query()->findOrFail((int) $userId);
-        $user->forceFill(['password' => $validated['password']])->save();
+        $user->forceFill([
+            'password' => $validated['password'],
+            'remember_token' => Str::random(60),
+        ])->save();
+        $user->tokens()->delete();
 
         return response()->json([
             'success' => true,

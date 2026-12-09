@@ -1,20 +1,20 @@
 @extends('web.app')
 
-@section('title', 'Your cart | Foodify')
+@section('title', __('ui.cart.title') . ' | Foodify')
 
 @section('content')
     <div class="page-container cart-page">
         <header class="cart-intro">
             <div class="cart-intro__copy">
-                <p class="eyebrow">One step closer to delicious</p>
-                <h1>Your bag, <em>your favourites.</em></h1>
-                <p>Everything you picked, gathered in one happy place. Double-check your dishes and make them yours.</p>
+                <p class="eyebrow">{{ __('ui.cart.eyebrow') }}</p>
+                <h1>{{ __('ui.cart.headline') }}</h1>
+                <p>{{ __('ui.cart.description') }}</p>
             </div>
             <div class="cart-intro__art" aria-hidden="true">
                 <span class="cart-intro__spark cart-intro__spark--one">✳</span>
                 <span class="cart-intro__plate"><span>F.</span></span>
                 <span class="cart-intro__spark cart-intro__spark--two">✦</span>
-                <small>GOOD THINGS<br>ARE ON THE WAY</small>
+                <small>{{ __('ui.cart.empty_bag') }}</small>
             </div>
         </header>
 
@@ -26,10 +26,10 @@
                     <span class="cart-empty__spark cart-empty__spark--two">✦</span>
                 </div>
                 <div class="cart-empty__copy">
-                    <p class="eyebrow">A little space for something delicious</p>
-                    <h2 id="cart-empty-heading">Your bag is waiting<br><em>for the good stuff.</em></h2>
-                    <p>There are plenty of favourites to discover. Find a dish that makes your day and it will show up here.</p>
-                    <a href="{{ route('category.index') }}" class="button button--primary">Explore the menu <span aria-hidden="true">↗</span></a>
+                    <p class="eyebrow">{{ __('ui.cart.eyebrow') }}</p>
+                    <h2 id="cart-empty-heading">{{ __('ui.cart.empty_title') }}</h2>
+                    <p>{{ __('ui.cart.empty_copy') }}</p>
+                    <a href="{{ route('category.index') }}" class="button button--primary">{{ __('ui.cart.explore') }} <span aria-hidden="true">↗</span></a>
                 </div>
             </section>
         @else
@@ -37,45 +37,45 @@
                 <section class="cart-items-panel" aria-labelledby="cart-items-heading">
                     <div class="cart-items-panel__heading">
                         <div>
-                            <p class="eyebrow">Your delicious shortlist</p>
-                            <h2 id="cart-items-heading">In your bag <span>{{ $cart->sum('quantity') }} items</span></h2>
+                            <p class="eyebrow">{{ __('ui.cart.shortlist') }}</p>
+                            <h2 id="cart-items-heading">{{ __('ui.cart.in_bag') }} <span><span data-cart-items-count>{{ $cart->sum('quantity') }}</span> items</span></h2>
                         </div>
-                        <a href="{{ route('category.index') }}" class="cart-continue-link">+ Add something else</a>
+                        <a href="{{ route('category.index') }}" class="cart-continue-link">{{ __('ui.cart.add_more') }}</a>
                     </div>
 
                     <div class="cart-items-list">
                         @foreach($cart as $item)
                             <article class="cart-line" data-cart-item="{{ $item->product->id }}">
                                 <a href="{{ route('product.show', $item->product) }}" class="cart-line__image">
-                                    <img src="{{ $item->product->image_url }}" alt="{{ $item->product->name }}" loading="lazy" decoding="async">
+                                    <img src="{{ $item->product->image_url }}" srcset="{{ $item->product->image_srcset }}" sizes="104px" alt="{{ $item->product->display_name }}" loading="lazy" decoding="async" width="104" height="104">
                                     @if($item->product->category)
-                                        <span>{{ $item->product->category->name }}</span>
+                                        <span>{{ $item->product->category->display_name }}</span>
                                     @endif
                                 </a>
 
                                 <div class="cart-line__details">
                                     <div class="cart-line__title-row">
                                         <div>
-                                            <p class="cart-line__eyebrow">Freshly picked for you</p>
-                                            <a href="{{ route('product.show', $item->product) }}" class="cart-line__title">{{ $item->product->name }}</a>
+                                            <p class="cart-line__eyebrow">{{ __('ui.cart.picked') }}</p>
+                                            <a href="{{ route('product.show', $item->product) }}" class="cart-line__title">{{ $item->product->display_name }}</a>
                                         </div>
-                                        <form action="{{ route('cart.remove', $item->product->id) }}" method="POST" data-async-form="cart-remove" data-confirm="Remove this item from your cart?">
+                                        <form action="{{ route('cart.remove', $item->product->id) }}" method="POST" data-async-form="cart-remove" data-confirm="{{ __('ui.cart.remove_confirm') }}">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="cart-remove-button" aria-label="Remove {{ $item->product->name }} from cart" title="Remove item">×</button>
+                                            <button type="submit" class="cart-remove-button" aria-label="Remove {{ $item->product->display_name }} from cart" title="{{ __('ui.common.remove') }}">×</button>
                                         </form>
                                     </div>
-                                    <p class="cart-line__unit-price">{{ number_format((float) $item->product->price, 2) }} EGP <span>per item</span></p>
+                                    <p class="cart-line__unit-price">{{ number_format((float) $item->product->price, 2) }} EGP <span>{{ __('ui.common.per_item') }}</span></p>
                                     <div class="cart-line__bottom">
-                                        <div class="cart-quantity" aria-label="Quantity controls">
+                                        <div class="cart-quantity" aria-label="{{ __('ui.cart.quantity_controls') }}">
                                             <form action="{{ route('cart.decrease', $item->product->id) }}" method="POST" data-async-form="cart-adjust">
                                                 @csrf
-                                                <button type="submit" aria-label="Decrease {{ $item->product->name }} quantity" class="cart-quantity__button">−</button>
+                                                <button type="submit" aria-label="Decrease {{ $item->product->display_name }} quantity" class="cart-quantity__button">−</button>
                                             </form>
-                                            <span class="cart-quantity__value" aria-label="Quantity" data-cart-quantity>{{ $item->quantity }}</span>
+                                            <span class="cart-quantity__value" aria-label="{{ __('ui.common.quantity') }}" data-cart-quantity>{{ $item->quantity }}</span>
                                             <form action="{{ route('cart.increase', $item->product->id) }}" method="POST" data-async-form="cart-adjust">
                                                 @csrf
-                                                <button type="submit" aria-label="Increase {{ $item->product->name }} quantity" class="cart-quantity__button">+</button>
+                                                <button type="submit" aria-label="Increase {{ $item->product->display_name }} quantity" class="cart-quantity__button">+</button>
                                             </form>
                                         </div>
                                         <strong class="cart-line__total" data-item-total>{{ number_format((float) ($item->product->price * $item->quantity), 2) }} EGP</strong>
@@ -87,59 +87,59 @@
 
                     <div class="cart-items-panel__footer">
                         <span class="cart-footer-mark" aria-hidden="true">✳</span>
-                        <p>Good choice. Your food is prepared fresh when your order is confirmed.</p>
+                        <p>{{ __('ui.cart.good_choice') }}</p>
                     </div>
                 </section>
 
                 <aside class="cart-summary" aria-labelledby="order-summary">
                     <div class="cart-summary__top">
-                        <p class="eyebrow">Almost time to eat</p>
-                        <h2 id="order-summary">Order summary</h2>
-                        <span class="cart-summary__count">{{ $cart->sum('quantity') }} items in your bag</span>
+                        <p class="eyebrow">{{ __('ui.cart.almost') }}</p>
+                        <h2 id="order-summary">{{ __('ui.cart.summary') }}</h2>
+                        <span class="cart-summary__count"><span data-cart-summary-count>{{ $cart->sum('quantity') }}</span> items in your bag</span>
                     </div>
 
                     <div class="cart-summary__rows">
-                        <div><span>Subtotal</span><strong data-cart-subtotal>{{ number_format((float) $total, 2) }} EGP</strong></div>
+                        <div><span>{{ __('ui.cart.subtotal') }}</span><strong data-cart-subtotal>{{ number_format((float) $total, 2) }} EGP</strong></div>
                         @if($discount)
-                            <div class="cart-summary__discount"><span>Discount ({{ $discount->code }})</span><strong data-cart-discount>−{{ number_format((float) $discountAmount, 2) }} EGP</strong></div>
+                            <div class="cart-summary__discount" data-cart-discount-row><span>Discount ({{ $discount->code }})</span><strong data-cart-discount>−{{ number_format((float) $discountAmount, 2) }} EGP</strong></div>
                         @endif
-                        <div><span>Delivery</span><strong>{{ number_format((float) $deliveryFee, 2) }} EGP</strong></div>
+                        <div><span>{{ __('ui.cart.delivery') }}</span><strong>{{ number_format((float) $deliveryFee, 2) }} EGP</strong></div>
                     </div>
 
                     <div class="cart-summary__total">
-                        <span>Total to pay</span>
+                        <span>{{ __('ui.cart.total') }}</span>
                         <strong data-cart-total>{{ number_format((float) $orderTotal, 2) }} <small>EGP</small></strong>
                     </div>
 
                     @if($discount)
-                        <form action="{{ route('discount.remove') }}" method="POST" class="cart-discount-remove">
+                        <form action="{{ route('discount.remove') }}" method="POST" class="cart-discount-remove" data-cart-discount-remove>
                             @csrf
                             @method('DELETE')
                             <span>Discount code <b>{{ $discount->code }}</b> applied</span>
-                            <button type="submit">Remove</button>
-                        </form>
-                    @else
-                        <form action="{{ route('discount.apply') }}" method="POST" class="cart-discount-form">
-                            @csrf
-                            <label for="discount_code">Have a little treat for later?</label>
-                            <div class="cart-discount-form__field">
-                                <input id="discount_code" name="discount_code" type="text" maxlength="64" value="{{ old('discount_code', request()->query('discount_code')) }}" autocomplete="off" placeholder="Enter promo code">
-                                <button type="submit" class="btn-secondary">Apply</button>
-                            </div>
-                            @error('discount_code')
-                                <p class="cart-discount-form__error" role="alert">{{ $message }}</p>
-                            @enderror
+                            <button type="submit">{{ __('ui.common.remove') }}</button>
                         </form>
                     @endif
+
+                    <form action="{{ route('discount.apply') }}" method="POST" class="cart-discount-form" data-cart-discount-form @if($discount) hidden @endif>
+                        @csrf
+                        <label for="discount_code">{{ __('ui.cart.treat') }}</label>
+                        <div class="cart-discount-form__field">
+                            <input id="discount_code" name="discount_code" type="text" maxlength="64" value="{{ old('discount_code', request()->query('discount_code')) }}" autocomplete="off" placeholder="{{ __('ui.cart.promo_placeholder') }}">
+                            <button type="submit" class="btn-secondary">{{ __('ui.common.apply') }}</button>
+                        </div>
+                        @error('discount_code')
+                            <p class="cart-discount-form__error" role="alert">{{ $message }}</p>
+                        @enderror
+                    </form>
 
                     <form action="{{ route('paypal.createPayment') }}" method="POST" class="cart-checkout" data-async-form="checkout">
                         @csrf
                         <button type="submit" class="button button--primary cart-checkout__button">
-                            Continue to PayPal <span aria-hidden="true">↗</span>
+                            {{ __('ui.cart.continue_paypal') }} <span aria-hidden="true">↗</span>
                         </button>
                     </form>
-                    <p class="cart-summary__secure"><span aria-hidden="true">▣</span> Secure payment handled by PayPal</p>
-                    <a href="{{ route('category.index') }}" class="cart-summary__continue">Continue browsing <span aria-hidden="true">→</span></a>
+                    <p class="cart-summary__secure"><span aria-hidden="true">▣</span> {{ __('ui.cart.secure_paypal') }}</p>
+                    <a href="{{ route('category.index') }}" class="cart-summary__continue">{{ __('ui.cart.continue_browsing') }} <span aria-hidden="true">→</span></a>
                 </aside>
             </div>
         @endif

@@ -1,13 +1,13 @@
 @extends('web.app')
 
-@section('title', 'Our menu | Foodify')
+@section('title', __('ui.catalog.menu_title'))
 
 @section('content')
     <div class="page-container category-page">
         <div class="catalog-heading">
-            <p class="eyebrow">Made fresh, picked by you</p>
-            <h1 class="section-title">A menu for every mood<em>.</em></h1>
-            <p>Start with what sounds good. We will take care of the rest.</p>
+            <p class="eyebrow">{{ __('ui.catalog.made_fresh') }}</p>
+            <h1 class="section-title">{{ __('ui.catalog.menu_mood') }}<em>.</em></h1>
+            <p>{{ __('ui.catalog.menu_copy') }}</p>
         </div>
 
         @if($categories->isNotEmpty())
@@ -15,18 +15,27 @@
                 @foreach($categories as $category)
                     <a href="{{ route('category.show', $category) }}" class="category-feature">
                         <div class="category-feature__image">
-                            <img src="{{ $category->image_url }}" alt="" loading="lazy" decoding="async" width="700" height="540">
+                            <img
+                                src="{{ $category->image_url }}"
+                                srcset="{{ $category->image_srcset }}"
+                                sizes="(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 360px"
+                                alt="{{ $category->display_name }}"
+                                loading="lazy"
+                                decoding="async"
+                                width="700"
+                                height="540"
+                            >
                             <span aria-hidden="true">↗</span>
                         </div>
                         <div class="category-feature__meta">
-                            <div><h2>{{ $category->name }}</h2><p>{{ $category->products_count }} {{ \Illuminate\Support\Str::plural('dish', $category->products_count) }} to explore</p></div>
+                            <div><h2>{{ $category->display_name }}</h2><p>{{ $category->products_count }} {{ \Illuminate\Support\Str::plural('dish', $category->products_count) }} to explore</p></div>
                             <span class="category-feature__arrow" aria-hidden="true">↗</span>
                         </div>
                     </a>
                 @endforeach
             </div>
         @else
-            <div class="empty-state"><h2>The menu is getting ready.</h2><p>Check back soon for fresh dishes.</p></div>
+            <div class="empty-state"><h2>{{ __('ui.catalog.getting_ready') }}</h2><p>{{ __('ui.catalog.check_back') }}</p></div>
         @endif
     </div>
 @endsection

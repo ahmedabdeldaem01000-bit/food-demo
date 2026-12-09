@@ -11,9 +11,9 @@
     @else
         <div class="empty-state">
             <span aria-hidden="true">♡</span>
-            <h2>Your saved list is empty.</h2>
-            <p>When a dish catches your eye, tap the heart and it will be waiting here.</p>
-            <a href="{{ route('category.index') }}" class="button button--primary">Explore the menu</a>
+            <h2>{{ __('ui.catalog.saved_empty') }}</h2>
+            <p>{{ __('ui.catalog.saved_empty_copy') }}</p>
+            <a href="{{ route('category.index') }}" class="button button--primary">{{ __('ui.common.explore_menu') }}</a>
         </div>
     @endif
 </div>

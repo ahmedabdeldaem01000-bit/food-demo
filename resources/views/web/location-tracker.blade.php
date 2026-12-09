@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ app()->getLocale() }}" dir="{{ app()->isLocale('ar') ? 'rtl' : 'ltr' }}">
 
 <head>
     <meta charset="UTF-8">
@@ -12,7 +12,7 @@
     @livewireStyles
     @vite('resources/css/app.css')
     @vite('resources/js/app.js')
-    <title> Location Tracker</title>
+    <title>{{ __('ui.location.title') }}</title>
 </head>
 <style>
     body,
@@ -49,14 +49,14 @@
     <div id="error"></div>
     <div id="map"></div>
     <div class="info">
-        <strong>Active</strong><span id="active-users"> </span><br>
-        <strong>You</strong><span id="your-location"> </span><br>
-        <strong>Status</strong><span id="status"> </span><br>
+        <strong>{{ __('ui.location.active') }}</strong><span id="active-users"> </span><br>
+        <strong>{{ __('ui.location.you') }}</strong><span id="your-location"> </span><br>
+        <strong>{{ __('ui.location.status') }}</strong><span id="status"> </span><br>
 
     </div>
     <div class="loading">
         <div class="spinner"></div>
-        <div>Intializing Map...</div>
+        <div>{{ __('ui.location.initializing') }}</div>
     </div>
 
 
@@ -69,112 +69,170 @@
 
 
     <script>
-        window.REVERB_KEY = "{{ env('VITE_REVERB_APP_KEY', env('REVERB_APP_KEY')) }}";
-        window.REVERB_HOST = "{{ env('VITE_REVERB_HOST', env('REVERB_HOST')) }}";
-        window.REVERB_PORT = "{{ env('VITE_REVERB_PORT', env('REVERB_PORT', 9000)) }}";
-        window.REVERB_SCHEME = "{{ env('VITE_REVERB_SCHEME', env('REVERB_SCHEME', 'http')) }}";
-        window.sessionId = '{{ session()->getId() }}'
+        document.addEventListener('DOMContentLoaded', () => {
+            const map = L.map('map').setView([30.0444, 31.2357], 12);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap contributors',
+            }).addTo(map);
 
-    </script>
+            const markers = new Map();
+            const roomId = @js((int) $orderId);
+            const userId = @js((string) auth()->id());
+            const updateUrl = @js(route('location.update'));
+            const pollUrl = @js(route('location.poll', ['orderId' => $orderId]));
+            const csrfToken = document.querySelector('meta[name="csrf_token"]')?.content ?? '';
+            const status = document.getElementById('status');
+            const activeUsers = document.getElementById('active-users');
+            const yourLocation = document.getElementById('your-location');
+            const errorElement = document.getElementById('error');
+            const loading = document.querySelector('.loading');
 
+            let lastSentAt = 0;
+            let lastSentPosition = null;
+            let pollInFlight = false;
+            let watchId = null;
 
-    <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            //  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
-            const map = L.map('map').setView([0, 0], 15);
+            const showError = (message) => {
+                errorElement.textContent = message;
+                errorElement.classList.add('show');
+                window.setTimeout(() => errorElement.classList.remove('show'), 5000);
+            };
 
-L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-    subdomains:['mt0','mt1','mt2','mt3']
-}).addTo(map);
+            const distanceInMeters = (first, second) => {
+                const toRadians = (degrees) => degrees * Math.PI / 180;
+                const earthRadius = 6371000;
+                const latitudeDelta = toRadians(second.latitude - first.latitude);
+                const longitudeDelta = toRadians(second.longitude - first.longitude);
+                const a = Math.sin(latitudeDelta / 2) ** 2
+                    + Math.cos(toRadians(first.latitude))
+                    * Math.cos(toRadians(second.latitude))
+                    * Math.sin(longitudeDelta / 2) ** 2;
 
-window.addEventListener('load', () => {
-    map.invalidateSize();
-});
-            const markers = {};
-            const updateMarker = (id, lat, lng) => {
-                const isMe = id === window.sessionId;;
-                if (!markers[id]) {
+                return earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            };
+
+            const updateMarker = (id, latitude, longitude) => {
+                const isMe = String(id) === userId;
+                const position = [latitude, longitude];
+                let marker = markers.get(String(id));
+
+                if (!marker) {
                     const icon = L.divIcon({
-                        html: `<div style="background:${isMe ? '#667eea' : '#10b981'}; width:18px;height:18px;border-radius:2px solid #fff;box-shadow:0 1px 4px #000;"></div>`,
-                        iconSize: [18, 18], iconAnchor: [9, 9]
+                        html: `<div style="background:${isMe ? '#667eea' : '#10b981'};width:18px;height:18px;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 4px #000"></div>`,
+                        iconSize: [18, 18],
+                        iconAnchor: [9, 9],
                     });
-                    markers[id] = L.marker([lat, lng], { icon }).addTo(map)
-                        .bindPopup(`${isMe ? 'You' : 'User'}<br>${lat.toFixed(4)}, ${lng.toFixed(4)}`);
 
+                    marker = L.marker(position, { icon }).addTo(map);
+                    markers.set(String(id), marker);
+                } else {
+                    marker.setLatLng(position);
                 }
-                else {
-                    markers[id].setLatLng([lat, lng]);
-                }
-                document.getElementById('active-users').textContent = Object.keys(markers).length;
+
+                marker.bindPopup(`${isMe ? @js(__('ui.location.you')) : @js(__('ui.location.user'))}<br>${latitude.toFixed(5)}, ${longitude.toFixed(5)}`);
+                activeUsers.textContent = String(markers.size);
+
                 if (isMe) {
-                    map.setView([lat, lng], 16);
-                    document.getElementById('your-location').textContent = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+                    yourLocation.textContent = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+                    if (!map.__hasCenteredOnUser) {
+                        map.setView(position, 16);
+                        map.__hasCenteredOnUser = true;
+                    }
                 }
-            }
-         
+            };
 
-// السطر السحري ده بيجبر الخريطة تعيد رسم نفسها صح
+            const sendLocation = async (latitude, longitude) => {
+                const now = Date.now();
+                const currentPosition = { latitude, longitude };
+                const movedMeters = lastSentPosition
+                    ? distanceInMeters(lastSentPosition, currentPosition)
+                    : Number.POSITIVE_INFINITY;
 
-            const showError = (msg) => {
-                const e = document.getElementById('error')
-                e.textContent = msg;
-                e.classList.add('show');
-                setTimeout(() => e.classList.remove('show'), 5000);
-            }
-            const room_id = "{{ $orderId }}";
-            const userId = "{{ auth()->id() }}";
-            const sendLocation = (lat, lng, room) => {
-                fetch('{{ route('location.update') }}', {
-                    method: "POST",
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf_token"]').content
-                    },
-                    body: JSON.stringify({ latitude: lat, longitude: lng, room_id: room })
+                // Save no more often than every 15 seconds unless the user moved 20m.
+                if (lastSentPosition && now - lastSentAt < 15000 && movedMeters < 20) return;
+                lastSentAt = now;
+                lastSentPosition = currentPosition;
 
+                try {
+                    const response = await fetch(updateUrl, {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({ latitude, longitude, room_id: roomId }),
+                    });
 
+                    if (!response.ok) throw new Error('Location update failed');
+                } catch {
+                    showError(@js(__('ui.location.send_failed')));
+                }
+            };
 
-                }).catch(() => showError('send failed'));
-            }
+            const pollLocations = async () => {
+                if (document.hidden || pollInFlight) return;
+                pollInFlight = true;
+
+                try {
+                    const response = await fetch(pollUrl, {
+                        credentials: 'same-origin',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                    });
+
+                    if (!response.ok) throw new Error('Location polling failed');
+                    const payload = await response.json();
+                    (payload.locations ?? []).forEach((location) => {
+                        updateMarker(location.user_id, Number(location.latitude), Number(location.longitude));
+                    });
+                } catch {
+                    showError(@js(__('ui.location.poll_failed')));
+                } finally {
+                    pollInFlight = false;
+                    loading?.classList.add('is-hidden');
+                    if (loading) loading.style.display = 'none';
+                    map.invalidateSize();
+                }
+            };
+
             if (navigator.geolocation) {
-        
-                document.getElementById('status').textContent = "Getting Location..."
-                navigator.geolocation.watchPosition(
-                    p => {
-                        sendLocation(p.coords.latitude, p.coords.longitude, room_id);
-                        document.getElementById('status').textContent = "Tracking..."
+                status.textContent = @js(__('ui.location.getting'));
+                watchId = navigator.geolocation.watchPosition(
+                    (position) => {
+                        void sendLocation(position.coords.latitude, position.coords.longitude);
+                        status.textContent = @js(__('ui.location.tracking'));
                     },
                     () => {
-                        showError('Location denied');
-                        document.getElementById('status').textContent = "Denied"
+                        showError(@js(__('ui.location.denied')));
+                        status.textContent = @js(__('ui.location.denied'));
                     },
-                    {
-                        enableHighAccuracy: false, timeout: 20000, maximumAge: 10000
-                    }
+                    { enableHighAccuracy: false, timeout: 20000, maximumAge: 10000 },
                 );
             } else {
-                showError('Geolocation not supported');
+                showError(@js(__('ui.location.unsupported')));
+                status.textContent = @js(__('ui.location.unsupported'));
             }
 
-            if (window.Echo) {
-                // window.Echo.channel('location-tracking')
-                //     .listen('.location.updated', e => updateMarker(e.userId, e.latitude, e.longitude));
-                window.Echo.private('location-tracking.' + room_id)
-                    .listen('.location.updated', e => {
+            void pollLocations();
+            const pollInterval = window.setInterval(pollLocations, 5000);
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) void pollLocations();
+            });
+            window.addEventListener('pagehide', () => {
+                window.clearInterval(pollInterval);
+                if (watchId !== null && navigator.geolocation) {
+                    navigator.geolocation.clearWatch(watchId);
+                }
+            }, { once: true });
 
-                        updateMarker(e.userId, e.latitude, e.longitude);
-                    });
-                    
-            } else {
-                showError("Realtime connection failed")
-            }
-            document.querySelector('.loading').style.display = 'none';
-            setTimeout(() => {
-    map.invalidateSize();
-}, 500);
+            window.setTimeout(() => map.invalidateSize(), 300);
         });
-        
     </script>
 
 </body>

@@ -15,9 +15,14 @@ class CategoryForm
             Section::make('Category details')
                 ->schema([
                     TextInput::make('name')
+                        ->label('Name (English)')
                         ->required()
                         ->maxLength(255)
                         ->unique(ignoreRecord: true),
+                    TextInput::make('name_ar')
+                        ->label('Name (Arabic)')
+                        ->required()
+                        ->maxLength(255),
                     FileUpload::make('image')
                         ->image()
                         ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])

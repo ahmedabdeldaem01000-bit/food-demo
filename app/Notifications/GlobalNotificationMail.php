@@ -32,6 +32,7 @@ class GlobalNotificationMail extends Notification implements ShouldQueue
         $this->image = $image;
         $this->actionUrl = $actionUrl;
         $this->actionLabel = $actionLabel;
+        $this->onQueue('notifications');
     }
 
     /**

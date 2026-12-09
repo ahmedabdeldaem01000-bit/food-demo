@@ -16,7 +16,7 @@ class DiscountService
     {
         $now = now();
         $reservationExpiresAt = $now->copy()->subMinutes(
-            max(1, (int) config('paypal.order_expiration_minutes', 30))
+            max(1, (int) config('paypal.order_expiration_minutes', 720))
         );
 
         return Discount::query()
@@ -63,9 +63,9 @@ class DiscountService
                 ->where(
                     'created_at',
                     '<',
-                    now()->subMinutes(max(1, (int) config('paypal.order_expiration_minutes', 30)))
+                    now()->subMinutes(max(1, (int) config('paypal.order_expiration_minutes', 720)))
                 )
-                ->update(['status' => 'cancelled']);
+                ->update(['status' => 'cancelled', 'checkout_fingerprint' => null]);
         }
 
         $pendingUses = $discount
@@ -75,7 +75,7 @@ class DiscountService
                 ->where(
                     'created_at',
                     '>=',
-                    now()->subMinutes(max(1, (int) config('paypal.order_expiration_minutes', 30)))
+                    now()->subMinutes(max(1, (int) config('paypal.order_expiration_minutes', 720)))
                 )
                 ->count()
             : 0;

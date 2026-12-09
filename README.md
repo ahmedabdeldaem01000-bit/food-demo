@@ -7,6 +7,22 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+
+## Phase 5 — Payment gateway foundation and regression fixes
+
+This delivery starts Phase 5 from the uploaded Phase 4 source archive. It includes the five known failures from the December 6, 2026 test run and separates payment orchestration from the PayPal SDK. See `PHASE5_REPORT.md` for scope, configuration, and validation limitations.
+
+- Cart mutation JSON preserves decimal zero fractions, so monetary values such as `10.0` stay JSON numbers with a fractional part.
+- Admin credentials submitted to the storefront login redirect directly to the Filament login route without authenticating the admin through the customer guard.
+- The profile controller now provides the `cartCount` value explicitly through `CartService`.
+- Web and API payment controllers depend on `PaymentService`; the `PaymentGateway` contract and `PayPalGateway` adapter isolate provider-specific requests and webhook parsing. `PaypalService` remains only as a deprecated compatibility wrapper.
+- Checkout prices are loaded from the database, the configured 30 EGP delivery fee is included in the order total, and the order snapshot retains EGP as the storefront currency. PayPal's gateway amount and currency are stored separately.
+- `PAYPAL_EGP_PER_USD` is required when PayPal is configured for USD while the storefront is priced in EGP. The application does not guess or silently invent an exchange rate.
+- Provider order/transaction identifiers are stored in generic columns with provider-scoped unique constraints; legacy PayPal references are backfilled and retained for compatibility.
+- PayPal request timeout, connection timeout, bounded retry settings, and idempotency keys are configured at the adapter boundary.
+
+The source archive does not include `vendor/` or `node_modules/`, so the updated PHPUnit suite and Vite build must be executed in the project environment after dependency installation. PHP syntax checks are recorded in `PHASE5_REPORT.md`; they are not a substitute for runtime integration tests.
+
 ## Foodify application setup
 
 The application uses Laravel 12 (locked at v12.70.1), Filament 5 (locked at v5.10.3), Spatie Permission, Laravel Reverb, and the database queue. The customer storefront is served from `/home`; the admin panel is at `/admin`.
@@ -51,7 +67,7 @@ These issues were confirmed by inspecting the application code and migrations be
 - The `payments` table had no PayPal capture identifier or unique capture constraint.
 - `order_items.price` was an integer even though product prices are decimal values.
 - `orders.discount_id` and `orders.discount_amount` were **already included** in the discount migration; they were not absent in the inspected code.
-- The storefront presents product prices and a delivery fee in EGP, while the existing PayPal integration submits the numeric amount as USD and excludes that displayed delivery fee. No reliable conversion or delivery-total policy was present, so this work did not invent one.
+- The Phase 4 PayPal flow sent the EGP numeric amount as USD and omitted the configured delivery fee. Phase 5 stores the full order total in EGP and separates the PayPal amount/currency. USD conversion requires an explicitly configured `PAYPAL_EGP_PER_USD` rate.
 
 ### 3. Changes implemented
 
@@ -76,7 +92,10 @@ These issues were confirmed by inspecting the application code and migrations be
 - `app/Http/Requests/QuoteDiscountRequest.php` and `app/Http/Controllers/DiscountQuoteController.php`: authenticated JSON quote endpoint. The quote contract currently accepts one `product_id` and `quantity`; prices are fetched from the database.
 - `app/Http/Requests/CreatePaypalPaymentRequest.php` and `app/Http/Controllers/PaypalController.php`: API payment validation and response; client-submitted amount is not used. Existing API callback paths are retained.
 - `app/Http/Controllers/web/DiscountController.php`, `app/Http/Controllers/web/cart/CartController.php`, and `app/Http/Controllers/web/payment/PaypalController.php`: session-based storefront coupon application/removal and checkout forwarding of the current cart's product IDs, quantities, and session code.
-- `app/Services/Payment/PaypalService.php`: database-based product pricing, shared coupon quote, order and order-item snapshots, PayPal approval creation, ownership checks when an authenticated web customer returns, order expiry/cancellation, capture validation, and shared locked completion logic for capture and webhook events.
+- `app/Services/Payment/PaymentService.php`: provider-neutral order/payment orchestration, database-backed pricing, coupon reservation, delivery fee, ownership/expiry checks, capture validation, and locked idempotent payment completion.
+- `app/Contracts/Payments/PaymentGateway.php`, `app/Services/Payment/PayPalGateway.php`, and `app/Data/Payments/*`: provider contract, PayPal adapter, and normalized checkout/capture DTOs. Provider-specific SDK requests and webhook parsing stay inside the adapter.
+- `app/Services/Payment/CheckoutPricingService.php` and `PayPalCurrencyConverter.php`: database-backed checkout snapshot and explicit EGP-to-USD conversion.
+- `app/Services/Payment/PaypalService.php`: deprecated compatibility wrapper for callers still resolving the original service.
 - `app/Models/Order.php` and `app/Models/Payment.php`: order/discount/payment relationships and PayPal capture ID assignment.
 - `config/paypal.php` and `.env.example`: webhook ID and pending-order expiry configuration, with blank credential placeholders only.
 - `resources/views/web/payment/success.blade.php`, `failed.blade.php`, and `cancel.blade.php`: checkout result presentation updates already present in the worktree.
@@ -86,6 +105,7 @@ These issues were confirmed by inspecting the application code and migrations be
 
 - `database/migrations/2026_10_25_190000_create_discounts_table.php`: creates `discounts`; adds nullable `orders.discount_id` with a restrictive foreign key and `orders.discount_amount`; adds discount activation/email identifiers to the custom notifications table and a composite idempotency unique index.
 - `database/migrations/2026_10_25_204500_add_paypal_capture_id_and_order_item_price_precision.php`: changes `order_items.price` to `decimal(10, 2)` and adds nullable unique `payments.paypal_capture_id`.
+- `database/migrations/2026_12_06_093000_add_provider_neutral_payment_references.php`: adds provider-scoped order/payment references and gateway amount/currency fields, then backfills existing PayPal records.
 
 ### 4. Coupon flow and route reference
 
@@ -93,10 +113,10 @@ These issues were confirmed by inspecting the application code and migrations be
 2. The customer receives the code outside the checkout flow or from the activation notification, then enters it in the storefront cart. The cart form submits `discount_code` to `POST /discount/apply`. The storefront retains the accepted code in the session; checkout rechecks it.
 3. An API client can validate a code using `POST /api/discounts/quote`. The JSON quote requires `product_id`, optional `quantity`, and `discount_code`; it does not accept a client subtotal or discount value.
 4. `DiscountService::quote()` normalizes the code and checks existence, active state, start/end dates, aggregate usage limit including live pending-order reservations, minimum subtotal, discount type, and value. Invalid conditions produce a validation error.
-5. `PaypalService::createPayment()` retrieves the selected product(s) and current prices from the database, calculates the subtotal and discount, then stores `orders.amount`, `currency`, `discount_id`, `discount_amount`, and `order_items` in a transaction.
-6. The stored amount is passed to PayPal as the order's USD value. No amount supplied by the API client is used.
+5. `PaymentService::createPayment()` uses `CheckoutPricingService` to retrieve current product prices, apply the coupon, add the configured delivery fee, and persist the order/item snapshot in a transaction.
+6. `PayPalGateway` converts the EGP order total to the configured PayPal currency using `PAYPAL_EGP_PER_USD`; `gateway_amount` and `gateway_currency` are persisted separately from the EGP order amount. No amount supplied by the API client is used.
 7. A successful verified capture increments `discounts.usage_count` once. A pending order counts as a temporary reservation against `usage_limit`; a cancellation or expiry releases it without incrementing usage.
-8. Repeated capture returns the completed status without creating another payment. Verified repeat webhooks are idempotent through order locking and the unique `paypal_capture_id`. A non-completed capture event does not complete an order.
+8. Repeated capture returns the completed status without creating another payment. Verified repeat webhooks are idempotent through order locking and the provider-scoped unique `gateway_transaction_id` (with the legacy PayPal capture ID retained). A non-completed capture event does not complete an order.
 
 | HTTP method | Endpoint | Purpose | Authentication | Actual method | Actual route name | Middleware |
 |---|---|---|---|---|---|---|
@@ -139,6 +159,8 @@ Successful response (`200`):
   "subtotal": 200.0,
   "discount_amount": 20.0,
   "total": 180.0,
+  "delivery_fee": 30.0,
+  "order_total": 210.0,
   "currency": "EGP"
 }
 ```
@@ -402,19 +424,24 @@ The admin tests exercise admin/employee/customer access, direct URL restrictions
 
 - The JSON quote endpoint is available to authenticated API clients but is not wired to a separate mobile/API frontend in this repository. The storefront currently uses its standard form/session flow.
 - API quote and API payment creation currently support one `product_id` with a quantity per request. The storefront web flow handles the whole server-side cart.
-- Pending coupon reservations expire after `PAYPAL_ORDER_EXPIRATION_MINUTES` (default `30`). Old pending orders are marked cancelled when a later locked quote for that coupon performs cleanup, or when capture of that expired order is attempted. There is no scheduled global cleanup job.
+- Pending coupon reservations expire after `PAYPAL_ORDER_EXPIRATION_MINUTES` (default `720` minutes / 12 hours). Expired pending orders are marked cancelled when a later checkout for the same customer/provider or a locked coupon quote performs cleanup. Capture itself asks PayPal whether the remote order is still capturable, rather than rejecting it solely by local age. There is no scheduled global cleanup job.
 - The API success/cancel callbacks are public and operate using the PayPal token; they are not behind `auth:sanctum`. Keep callback URLs and token handling aligned with PayPal's expected flow.
+- The browser's PayPal cancel redirect is treated as an abandoned return, not proof that PayPal voided its remote order. The order/coupon reservation stays pending until the configured expiration or a verified provider webhook reports a definitive failure/reversal. A repeat checkout for the same cart resumes the same approval URL; a different cart cannot open a second active PayPal order for the same customer.
+- Checkout creation is idempotent per customer, cart snapshot, discount, and provider. The stored approval URL and deterministic PayPal request IDs are reused after retries; only one active PayPal order is allowed per customer at a time. Successful settlement, discount usage, payment recording, and cart reconciliation are performed transactionally and protected against repeated capture/webhook delivery.
+- The default local reservation window is 720 minutes to cover PayPal Orders API's documented default six-hour redirect window plus six-hour buyer-approval window. If the merchant account has a custom extension, set `PAYPAL_ORDER_EXPIRATION_MINUTES` to a value that covers that account's actual window, then run `php artisan optimize:clear`.
 
 **Not implemented**
 
 - Per-customer coupon usage limits; only an aggregate coupon limit exists.
-- EGP-to-USD currency conversion and inclusion of the displayed EGP delivery fee in the PayPal amount. These require an explicit business currency/fee policy before implementation.
 - The pre-existing `/` route expected by `ExampleTest`.
 
 **Requires manual configuration**
 
 - Set `PAYPAL_MODE`, the appropriate sandbox/live client ID and secret, and `PAYPAL_WEBHOOK_ID` in `.env`; all credential examples are blank in `.env.example`.
-- Register `POST https://<your-domain>/api/paypal/webhook` with PayPal and copy its webhook ID into `PAYPAL_WEBHOOK_ID`.
+- For EGP storefront prices with PayPal USD checkout, set a trusted merchant conversion value in `PAYPAL_EGP_PER_USD`. Leave it unset to block PayPal checkout rather than charge the wrong amount.
+- Tune `PAYPAL_TIMEOUT`, `PAYPAL_CONNECT_TIMEOUT`, and `PAYPAL_MAX_RETRIES` for the deployment. Mutating PayPal requests use request idempotency keys.
+- Register `POST https://<your-domain>/api/paypal/webhook` with PayPal and copy its webhook ID into `PAYPAL_WEBHOOK_ID`. Subscribe to `CHECKOUT.ORDER.APPROVED`, `CHECKOUT.PAYMENT-APPROVAL.REVERSED`, `PAYMENT.CAPTURE.PENDING`, `PAYMENT.CAPTURE.COMPLETED`, and `PAYMENT.CAPTURE.DENIED`; approved events trigger server-side capture, pending events never fulfill an order, and completed capture events settle it idempotently.
+- Phase 6 PayPal hardening details, webhook behavior, expiration configuration, and verification commands are documented in [`docs/payments/phase-6-paypal-stability.md`](docs/payments/phase-6-paypal-stability.md).
 - Configure the mail transport for discount activation email. Configure TLS/public HTTPS and confirm the amount currency/fee policy before accepting production transactions.
 - Run `php artisan optimize:clear` after changing environment configuration.
 

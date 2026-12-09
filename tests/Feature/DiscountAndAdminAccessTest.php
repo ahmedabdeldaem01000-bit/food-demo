@@ -140,6 +140,7 @@ class DiscountAndAdminAccessTest extends TestCase
         $response = $this->actingAs($user)->get(route('profile.profilePage'));
 
         $response->assertOk()
+            ->assertViewHas('cartCount', 0)
             ->assertSee('My Coupons')
             ->assertSee('Welcome offer')
             ->assertSee('WELCOME10')
@@ -161,7 +162,39 @@ class DiscountAndAdminAccessTest extends TestCase
         $this->actingAs($user)
             ->get(route('profile.profilePage'))
             ->assertOk()
+            ->assertViewHas('cartCount', 0)
             ->assertSee('No coupons available right now');
+    }
+
+    public function test_profile_cart_count_is_the_sum_of_item_quantities(): void
+    {
+        $user = $this->userWithRole('user');
+        $categoryId = DB::table('categories')->insertGetId([
+            'name' => 'Cart count category',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $productId = DB::table('products')->insertGetId([
+            'name' => 'Cart count product',
+            'slug' => 'CART-COUNT-TEST',
+            'price' => 25,
+            'category_id' => $categoryId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('carts')->insert([
+            'user_id' => $user->id,
+            'product_id' => $productId,
+            'quantity' => 3,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('profile.profilePage'))
+            ->assertOk()
+            ->assertViewHas('cartCount', 3);
     }
 
     public function test_coupon_use_link_prefills_the_existing_cart_discount_field(): void

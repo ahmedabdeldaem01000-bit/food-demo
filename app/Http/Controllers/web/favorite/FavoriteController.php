@@ -17,16 +17,7 @@ final class FavoriteController extends Controller
 
     public function showFavorite(Request $request): View
     {
-        $favorites = $request->user()
-            ->favorites()
-            ->with('category')
-            ->latest('favorites.created_at')
-            ->paginate(12)
-            ->withQueryString();
-
-        foreach ($favorites as $product) {
-            $product->setAttribute('is_favorite', true);
-        }
+        $favorites = $this->favoriteService->paginateFor($request->user(), 12);
 
         if ($request->ajax()) {
             return view('web.favorite.partials.results', compact('favorites'));
@@ -39,8 +30,8 @@ final class FavoriteController extends Controller
     {
         $isFavorite = $this->favoriteService->toggle($request->user(), $productId);
         $message = $isFavorite
-            ? 'Saved to your favorites.'
-            : 'Removed from your favorites.';
+            ? __('ui.flash.favorite_saved')
+            : __('ui.flash.favorite_removed');
 
         if ($request->expectsJson()) {
             return response()->json([

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\CreatePaypalPaymentRequest;
-use App\Services\Payment\PaypalService;
+use App\Services\Payment\PaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Log;
 class PaypalController extends Controller
 {
     public function __construct(
-        protected PaypalService $paypalService
+        protected PaymentService $paymentService
     ) {
     }
 
@@ -19,7 +19,7 @@ class PaypalController extends Controller
         CreatePaypalPaymentRequest $request
     ): JsonResponse {
         $data = $request->validated();
-        $result = $this->paypalService->createPayment(
+        $result = $this->paymentService->createPayment(
             (int) $request->user()->getKey(),
             [[
                 'product_id' => (int) $data['product_id'],
@@ -37,7 +37,9 @@ class PaypalController extends Controller
             'order_id' => $result['order_id'],
             'amount' => $result['amount'],
             'discount_amount' => $result['discount_amount'],
-            'currency' => 'USD',
+            'currency' => $result['currency'],
+            'gateway_currency' => $result['gateway_currency'],
+            'gateway_amount' => $result['gateway_amount'],
         ]);
     }
 
@@ -53,9 +55,10 @@ class PaypalController extends Controller
         }
 
         try {
-            $capture = $this->paypalService->capturePayment(
+            $capture = $this->paymentService->capturePayment(
                 $token,
-                $request->user() ? (int) $request->user()->getKey() : null
+                $request->user() ? (int) $request->user()->getKey() : null,
+                allowProviderApprovedCancelledOrder: true,
             );
 
             return response()->json([
@@ -80,18 +83,33 @@ class PaypalController extends Controller
         $token = $request->query('token');
 
         if (is_string($token) && $token !== '') {
-            $this->paypalService->cancelPayment(
+            $order = \App\Models\Order::query()
+                ->where('payment_provider', 'paypal')
+                ->where(function ($query) use ($token): void {
+                    $query->where('gateway_order_id', $token)
+                        ->orWhere('paypal_order_id', $token);
+                })
+                ->first();
+
+            if ($order?->status === 'completed') {
+                return response()->json(['status' => 'completed']);
+            }
+
+            $this->paymentService->abandonPayment(
                 $token,
                 $request->user() ? (int) $request->user()->getKey() : null
             );
         }
 
-        return response()->json(['status' => 'cancelled']);
+        return response()->json([
+            'status' => 'not_completed',
+            'message' => 'No payment was recorded. The current PayPal session remains available until it expires.',
+        ]);
     }
 
     public function webhook(Request $request): JsonResponse
     {
-        if (! $this->paypalService->handleWebhook($request)) {
+        if (! $this->paymentService->handleWebhook($request)) {
             return response()->json(['status' => 'invalid_signature'], 403);
         }
 

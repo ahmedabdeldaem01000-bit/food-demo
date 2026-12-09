@@ -27,8 +27,11 @@ class NotificationController extends Controller
             ->latest()
             ->paginate(10);
 
+        $pageIds = $notifications->getCollection()->modelKeys();
+
         $readIds = NotificationRead::query()
             ->where('user_id', $user->getKey())
+            ->whereIn('notification_id', $pageIds)
             ->whereNotNull('read_at')
             ->pluck('notification_id')
             ->map(fn ($id): string => (string) $id)
@@ -85,7 +88,7 @@ class NotificationController extends Controller
             );
         }
 
-        return back()->with('success', 'All notifications marked as read.');
+        return back()->with('success', __('ui.notifications.read_all_success'));
     }
 
     public function destroy(string $id): RedirectResponse
@@ -109,7 +112,7 @@ class NotificationController extends Controller
             $notification->delete();
         });
 
-        return back()->with('success', 'Notification deleted successfully.');
+        return back()->with('success', __('ui.notifications.delete_success'));
     }
 
     public function destroyAll(): RedirectResponse
@@ -139,7 +142,7 @@ class NotificationController extends Controller
 
         return redirect()
             ->route('notification.index')
-            ->with('success', 'All notifications deleted successfully.');
+            ->with('success', __('ui.notifications.delete_all_success'));
     }
 
     /**
@@ -147,11 +150,6 @@ class NotificationController extends Controller
      */
     private function notificationsFor(User $user): Builder
     {
-        return Notification::query()
-            ->where('notifiable_id', (string) $user->getKey())
-            ->where(function (Builder $query) use ($user): void {
-                $query->where('notifiable_type', $user->getMorphClass())
-                    ->orWhereNull('notifiable_type');
-            });
+        return Notification::query()->forUser($user)->active();
     }
 }

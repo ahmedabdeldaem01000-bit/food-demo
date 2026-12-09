@@ -1,11 +1,13 @@
 <?php
 
 return [
+    'currency' => strtoupper((string) env('STOREFRONT_CURRENCY', 'EGP')),
     'delivery_fee' => (float) env('DELIVERY_FEE', 30.00),
 
     'home_hero_slides' => [
         [
-            'image' => 'storage/images/products/image9.jpg',
+            'image' => 'images/products/image9-960.webp',
+            'srcset' => 'images/products/image9-960.webp 960w, images/products/image9-1324.webp 1324w',
             'alt' => 'Freshly baked pizza topped with herbs and vegetables',
             'eyebrow' => 'Fresh from our kitchen',
             'heading' => 'Good food.',
@@ -15,7 +17,8 @@ return [
             'dish' => 'A table full of good things',
         ],
         [
-            'image' => 'storage/images/products/image8.jpg',
+            'image' => 'images/products/image8-960.webp',
+            'srcset' => 'images/products/image8-960.webp 960w, images/products/image8-1440.webp 1440w',
             'alt' => 'Colourful fresh bowl with vegetables and greens',
             'eyebrow' => 'A little colour on your plate',
             'heading' => 'Fresh choices.',
@@ -25,7 +28,8 @@ return [
             'dish' => 'Colour in every bite',
         ],
         [
-            'image' => 'storage/images/products/image10.jpg',
+            'image' => 'images/products/image10-960.webp',
+            'srcset' => 'images/products/image10-960.webp 960w, images/products/image10-1280.webp 1280w',
             'alt' => 'Raspberry dessert layered with cream and cake',
             'eyebrow' => 'Save room for a little joy',
             'heading' => 'Leave room.',

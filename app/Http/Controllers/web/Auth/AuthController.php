@@ -27,7 +27,7 @@ final class AuthController extends Controller
         $request->session()->put('pending_registration_email', $validated['email']);
 
         return redirect()->route('otp.showOtp')
-            ->with('success', 'A verification code has been sent to your email address.');
+            ->with('success', __('ui.flash.otp_sent'));
     }
 
     public function login(Request $request): RedirectResponse
@@ -46,9 +46,11 @@ final class AuthController extends Controller
         $user = User::query()->where('email', $credentials['email'])->first();
 
         if ($user !== null && Hash::check($credentials['password'], $user->password) && $user->hasRole('admin')) {
-            return back()->withErrors([
-                'email' => 'Administrator accounts must sign in through the admin portal.',
-            ])->onlyInput('email');
+            return redirect()
+                ->route('filament.admin.auth.login')
+                ->withErrors([
+                    'email' => __('ui.flash.admin_portal'),
+                ]);
         }
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
@@ -58,17 +60,20 @@ final class AuthController extends Controller
         }
 
         return back()->withErrors([
-            'email' => 'The email address or password is incorrect.',
+            'email' => __('ui.flash.login_invalid'),
         ])->onlyInput('email');
     }
 
     public function logout(Request $request): RedirectResponse
     {
+        $locale = $request->session()->get('locale', config('app.locale', 'en'));
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        $request->session()->put('locale', $locale);
 
-        return redirect()->route('login.show')->with('success', 'You have been signed out.');
+        return redirect()->route('login.show')->with('success', __('ui.flash.signed_out'));
     }
 
     public function showLogin(): View|RedirectResponse
@@ -111,7 +116,7 @@ final class AuthController extends Controller
         $request->session()->forget('pending_registration_email');
         $request->session()->regenerate();
 
-        return redirect()->route('home.index')->with('success', 'Your account is ready. Welcome to Foodify.');
+        return redirect()->route('home.index')->with('success', __('ui.flash.account_ready'));
     }
 
     public function resendRegistrationOtp(Request $request): RedirectResponse
@@ -122,7 +127,7 @@ final class AuthController extends Controller
             $this->authService->resendOtp($email, 'registration');
         }
 
-        return back()->with('success', 'A new code has been sent when a pending registration is available.');
+        return back()->with('success', __('ui.flash.registration_otp_resent'));
     }
 
     public function showForgetPassword(): View
@@ -141,7 +146,7 @@ final class AuthController extends Controller
         $request->session()->put('password_reset_email', $validated['email']);
 
         return redirect()->route('otp-reset-password.show')
-            ->with('success', 'If an account exists for that email, a reset code has been sent.');
+            ->with('success', __('ui.flash.password_otp_sent'));
     }
 
     public function otpResetPassword(Request $request): View|RedirectResponse
@@ -163,7 +168,7 @@ final class AuthController extends Controller
             $this->authService->resendOtp($email, 'password_reset');
         }
 
-        return back()->with('success', 'A new code has been sent when a matching reset request is available.');
+        return back()->with('success', __('ui.flash.password_otp_resent'));
     }
 
     public function updatePassword(VerifyOtpRequest $request): RedirectResponse
@@ -189,7 +194,7 @@ final class AuthController extends Controller
     {
         if (! $this->hasValidPasswordResetSession($request)) {
             return redirect()->route('forget-password.show')
-                ->with('error', 'Please verify a new reset code before choosing a password.');
+                ->with('error', __('ui.flash.reset_code_required'));
         }
 
         return view('web.auth.new-password');
@@ -199,7 +204,7 @@ final class AuthController extends Controller
     {
         if (! $this->hasValidPasswordResetSession($request)) {
             return redirect()->route('forget-password.show')
-                ->with('error', 'Your password reset session has expired. Request a new code.');
+                ->with('error', __('ui.flash.reset_session_expired'));
         }
 
         $validated = $request->validate([
@@ -209,7 +214,11 @@ final class AuthController extends Controller
         $user = User::query()->findOrFail(
             (int) $request->session()->get('password_reset_verified_user_id')
         );
-        $user->forceFill(['password' => $validated['password']])->save();
+        $user->forceFill([
+            'password' => $validated['password'],
+            'remember_token' => \Illuminate\Support\Str::random(60),
+        ])->save();
+        $user->tokens()->delete();
 
         $request->session()->forget([
             'password_reset_email',
@@ -218,7 +227,7 @@ final class AuthController extends Controller
         ]);
 
         return redirect()->route('login.show')
-            ->with('success', 'Your password has been updated. You can now sign in.');
+            ->with('success', __('ui.flash.password_updated'));
     }
 
     private function hasValidPasswordResetSession(Request $request): bool

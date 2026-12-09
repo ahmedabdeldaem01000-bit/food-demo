@@ -19,7 +19,7 @@ class CategoriesTable
                     ->searchable()
                     ->sortable(),
                 ImageColumn::make('image')
-                    ->disk('public')
+                    ->state(fn (Category $record): string => $record->image_url)
                     ->square(),
                 TextColumn::make('products_count')
                     ->counts('products')

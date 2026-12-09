@@ -91,7 +91,8 @@ class FilamentAdminPanelTest extends TestCase
             ->assertSee('Latest customers');
         Livewire::actingAs($admin)
             ->test(CreateCategory::class)
-            ->fillForm(['name' => 'New category'])
+            ->set('data.name', 'New category')
+            ->set('data.name_ar', 'تصنيف جديد')
             ->call('create')
             ->assertHasNoFormErrors();
 

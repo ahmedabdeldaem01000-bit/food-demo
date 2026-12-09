@@ -11,9 +11,9 @@
     @else
         <div class="empty-state">
             <span aria-hidden="true">✳</span>
-            <h2>No dishes here just yet.</h2>
-            <p>Try another category. There is always something good to find.</p>
-            <a href="{{ route('category.index') }}" class="button button--primary">Explore all categories</a>
+            <h2>{{ __('ui.catalog.no_dishes') }}</h2>
+            <p>{{ __('ui.catalog.try_category') }}</p>
+            <a href="{{ route('category.index') }}" class="button button--primary">{{ __('ui.catalog.explore_categories') }}</a>
         </div>
     @endif
 </div>

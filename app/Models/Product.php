@@ -22,16 +22,20 @@ class Product extends Model
 
     protected $fillable = [
         'name',
+        'name_ar',
         'image',
         'description',
+        'description_ar',
         'kcal',
         'review',
         'price',
         'ingredients',
+        'ingredients_ar',
         'category_id',
     ];
     protected $casts = [
     'ingredients' => 'array',
+    'ingredients_ar' => 'array',
 ];
 
     public function getImageUrlAttribute(): string
@@ -40,6 +44,40 @@ class Product extends Model
             $this->image,
             'images/products/image1.jpg'
         );
+    }
+
+    public function getImageSrcsetAttribute(): string
+    {
+        return app(\App\Support\Media\ImageUrlResolver::class)->srcset(
+            $this->image,
+            'images/products/image1.jpg'
+        );
+    }
+
+    public function getDisplayNameAttribute(): string
+    {
+        return app()->isLocale('ar') && filled($this->name_ar)
+            ? (string) $this->name_ar
+            : (string) $this->name;
+    }
+
+    public function getDisplayDescriptionAttribute(): ?string
+    {
+        if (app()->isLocale('ar') && filled($this->description_ar)) {
+            return (string) $this->description_ar;
+        }
+
+        return $this->description;
+    }
+
+    /** @return array<int|string, mixed> */
+    public function getDisplayIngredientsAttribute(): array
+    {
+        if (app()->isLocale('ar') && is_array($this->ingredients_ar) && $this->ingredients_ar !== []) {
+            return $this->ingredients_ar;
+        }
+
+        return is_array($this->ingredients) ? $this->ingredients : [];
     }
 
 

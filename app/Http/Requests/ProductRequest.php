@@ -37,7 +37,7 @@ class ProductRequest extends FormRequest
             'ingredients.*.name' => ['required', 'string'],
             'kcal' => ['required', 'string'],
             'review' => ['nullable', 'string'],
-            'price' => ['required', 'numeric'],
+            'price' => ['required', 'numeric', 'min:0.01'],
             'category_id' => ['required', 'exists:categories,id'],
         ];
     }

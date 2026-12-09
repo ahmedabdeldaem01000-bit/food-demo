@@ -231,7 +231,12 @@ class AdminReportService
             ->groupBy('products.id', 'products.name')
             ->orderByDesc('units_sold')
             ->limit(10)
-            ->get();
+            ->get()
+            ->map(static function (object $row): object {
+                $row->units_sold = (int) $row->units_sold;
+
+                return $row;
+            });
 
         $categorySales = (clone $completedProductSales)
             ->join('categories', 'categories.id', '=', 'products.category_id')
@@ -240,7 +245,12 @@ class AdminReportService
             ->groupBy('categories.id', 'categories.name')
             ->orderByDesc('units_sold')
             ->limit(10)
-            ->get();
+            ->get()
+            ->map(static function (object $row): object {
+                $row->units_sold = (int) $row->units_sold;
+
+                return $row;
+            });
 
         $topCustomers = User::query()
             ->whereDoesntHave('roles', fn ($query) => $query->whereIn('name', ['admin', 'driver', 'employee']))
