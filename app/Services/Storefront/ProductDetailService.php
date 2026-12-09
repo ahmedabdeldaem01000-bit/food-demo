@@ -19,13 +19,17 @@ final class ProductDetailService
             ->where('products.category_id', $product->category_id)
             ->where('products.id', '<>', $product->getKey())
             ->latest('products.created_at')
+            ->orderByDesc('products.id')
             ->limit(4)
             ->get();
 
-        $recommended = $this->products->bestSelling(4, (int) $product->getKey());
+        $excludedIds = $related->modelKeys();
+        $productId = (int) $product->getKey();
+
+        $recommended = $this->products->bestSelling(4, $productId, $excludedIds);
 
         if ($recommended->isEmpty()) {
-            $recommended = $this->products->topRated(4, (int) $product->getKey());
+            $recommended = $this->products->topRated(4, $productId, $excludedIds);
         }
 
         return [

@@ -26,6 +26,7 @@ class DispatchDiscountActivationNotifications implements ShouldQueue
         public string $activationToken,
         public array $details
     ) {
+        $this->onQueue('notifications');
     }
 
     public function handle(): void
@@ -47,6 +48,8 @@ class DispatchDiscountActivationNotifications implements ShouldQueue
                     $inserted = DB::table('notifications')->insertOrIgnore([
                         'title' => 'New offer: ' . $this->details['name'],
                         'body' => $this->notificationBody(),
+                        'type' => 'discount',
+                        'type' => 'discount',
                         'image' => '',
                         'product_id' => '',
                         'notifiable_id' => (string) $user->getKey(),

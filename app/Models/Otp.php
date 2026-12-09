@@ -23,6 +23,7 @@ final class Otp extends Model
     {
         return [
             'expires_at' => 'datetime',
+            'attempts' => 'integer',
         ];
     }
 }

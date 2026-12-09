@@ -1,0 +1,41 @@
+<?php
+
+return [
+    'accepted' => 'يجب الموافقة على حقل :attribute.',
+    'array' => 'يجب أن يكون حقل :attribute مصفوفة.',
+    'boolean' => 'يجب أن تكون قيمة :attribute صحيحة أو خاطئة.',
+    'confirmed' => 'تأكيد :attribute غير مطابق.',
+    'date' => 'يجب أن يكون :attribute تاريخًا صحيحًا.',
+    'email' => 'يجب إدخال بريد إلكتروني صحيح في حقل :attribute.',
+    'exists' => 'القيمة المحددة في :attribute غير صحيحة.',
+    'image' => 'يجب أن تكون :attribute صورة.',
+    'in' => 'القيمة المحددة في :attribute غير صحيحة.',
+    'integer' => 'يجب أن يكون :attribute عددًا صحيحًا.',
+    'max' => [
+        'array' => 'يجب ألا يحتوي :attribute على أكثر من :max عنصرًا.',
+        'file' => 'يجب ألا يتجاوز حجم :attribute مقدار :max كيلوبايت.',
+        'numeric' => 'يجب ألا تزيد قيمة :attribute عن :max.',
+        'string' => 'يجب ألا يزيد :attribute عن :max حرفًا.',
+    ],
+    'min' => [
+        'array' => 'يجب أن يحتوي :attribute على :min عناصر على الأقل.',
+        'file' => 'يجب ألا يقل حجم :attribute عن :min كيلوبايت.',
+        'numeric' => 'يجب ألا تقل قيمة :attribute عن :min.',
+        'string' => 'يجب ألا يقل :attribute عن :min أحرف.',
+    ],
+    'mimes' => 'يجب أن يكون ملف :attribute من نوع: :values.',
+    'numeric' => 'يجب أن يكون :attribute رقمًا.',
+    'required' => 'حقل :attribute مطلوب.',
+    'string' => 'يجب أن يكون :attribute نصًا.',
+    'unique' => 'قيمة :attribute مستخدمة بالفعل.',
+    'attributes' => [
+        'name' => 'الاسم',
+        'email' => 'البريد الإلكتروني',
+        'password' => 'كلمة المرور',
+        'password_confirmation' => 'تأكيد كلمة المرور',
+        'phone' => 'رقم الهاتف',
+        'locale' => 'اللغة',
+        'photo' => 'الصورة الشخصية',
+        'quantity' => 'الكمية',
+    ],
+];

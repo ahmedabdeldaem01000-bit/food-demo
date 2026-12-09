@@ -13,6 +13,8 @@ class Payment extends Model
     use HasFactory;
     protected $fillable = [
         'method',
+        'gateway',
+        'gateway_transaction_id',
         'order_id',
         'status',
         'amount',

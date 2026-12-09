@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Services\Catalog\ProductService;
 use App\Services\Catalog\ProductQueryService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
 
 class ProductController extends Controller
 {
@@ -37,11 +38,11 @@ class ProductController extends Controller
             ], 201);
 
         } catch (\Throwable $e) {
+            Log::error('Admin product creation failed.', ['exception' => $e::class]);
 
             return response()->json([
                 'success' => false,
                 'message' => 'حدث خطأ أثناء إضافة المنتج',
-                'error' => $e->getMessage()
             ], 500);
         }
     }
@@ -58,11 +59,14 @@ class ProductController extends Controller
             ]);
 
         } catch (\Throwable $e) {
+            Log::error('Admin product update failed.', [
+                'product_id' => $product->getKey(),
+                'exception' => $e::class,
+            ]);
 
             return response()->json([
                 'success' => false,
                 'message' => 'حدث خطأ أثناء التحديث',
-                'error' => $e->getMessage()
             ], 500);
         }
     }

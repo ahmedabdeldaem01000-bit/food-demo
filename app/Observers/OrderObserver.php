@@ -1,79 +1,82 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Observers;
 
+use App\Models\Notification as UserNotification;
 use App\Models\Order;
-use App\Notifications\OrderCreated;
+use App\Models\User;
+use Illuminate\Support\Facades\Log;
 use Kreait\Laravel\Firebase\Facades\Firebase;
 use Kreait\Firebase\Messaging\CloudMessage;
-use Kreait\Firebase\Messaging\Notification;
-class OrderObserver
-{
+use Kreait\Firebase\Messaging\Notification as FirebaseNotification;
+use Throwable;
 
-    
-    /**
-     * Handle the Order "created" event.
-     */
+final class OrderObserver
+{
     public function created(Order $order): void
     {
         $user = $order->user;
-      
-            $this->sendFirebaseNotification($user->fcm_token ?? null, 'Order Created', 'Your order has been placed!');
-        /** @var \App\Models\User $user */
-    $user->notify(new OrderCreated($order));
+        if (! $user instanceof User) {
+            return;
+        }
+
+        UserNotification::query()->create([
+            'title' => 'Order placed',
+            'body' => 'Your order #' . $order->getKey() . ' has been placed.',
+            'type' => 'order',
+            'image' => '',
+            'product_id' => '',
+            'notifiable_id' => (string) $user->getKey(),
+            'notifiable_type' => $user->getMorphClass(),
+            'description' => '',
+        ]);
+
+        $this->sendFirebaseNotification($user->fcm_token, 'Order Created', 'Your order has been placed!');
     }
 
-    /**
-     * Handle the Order "updated" event.
-     */
-     public function updated(Order $order): void
+    public function updated(Order $order): void
     {
-        if($order->isDirty('status') && $order->status === 'delivered') {
-            $this->sendFirebaseNotification($order->user->fcm_token ?? null, 'Order Delivered', 'Your order has been delivered!');
+        if (! $order->wasChanged('status')) {
+            return;
+        }
+
+        $user = $order->user;
+        if (! $user instanceof User) {
+            return;
+        }
+
+        UserNotification::query()->create([
+            'title' => 'Order status updated',
+            'body' => 'The status of order #' . $order->getKey() . ' is now ' . str_replace(['_', '-'], ' ', $order->status) . '.',
+            'type' => 'order_status',
+            'image' => '',
+            'product_id' => '',
+            'notifiable_id' => (string) $user->getKey(),
+            'notifiable_type' => $user->getMorphClass(),
+            'description' => '',
+        ]);
+
+        if ($order->status === 'delivered') {
+            $this->sendFirebaseNotification($user->fcm_token, 'Order Delivered', 'Your order has been delivered!');
         }
     }
 
-
-    /**
-     * Handle the Order "deleted" event.
-     */
-    public function deleted(Order $order): void
+    private function sendFirebaseNotification(?string $token, string $title, string $body): void
     {
-        //
-    }
+        if (! $token) {
+            return;
+        }
 
-    /**
-     * Handle the Order "restored" event.
-     */
-    public function restored(Order $order): void
-    {
-        //
-    }
-
-    /**
-     * Handle the Order "force deleted" event.
-     */
-    public function forceDeleted(Order $order): void
-    {
-        //
-    }
-      /**
-       * Summary of sendFirebaseNotification
-       * @param mixed $token
-       * @param mixed $title
-       * @param mixed $body
-       * @return void
-       */
-      private function sendFirebaseNotification($token, $title, $body):void
-    {
-        if(!$token) return;
-
-        $messaging = Firebase::messaging();
-
-        $notification = Notification::create($title, $body);
-        $message = CloudMessage::withTarget('token', $token)
-            ->withNotification($notification);
-
-        $messaging->send($message);
+        try {
+            $message = CloudMessage::withTarget('token', $token)
+                ->withNotification(FirebaseNotification::create($title, $body));
+            Firebase::messaging()->send($message);
+        } catch (Throwable $exception) {
+            Log::warning('Firebase order notification could not be sent.', [
+                'exception' => $exception::class,
+            ]);
+        }
     }
 }

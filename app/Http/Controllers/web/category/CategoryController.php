@@ -23,11 +23,7 @@ final class CategoryController extends Controller
 
     public function show(Category $category, Request $request): View
     {
-        $products = $this->productQueries->storefrontProducts()
-            ->where('products.category_id', $category->getKey())
-            ->latest('products.created_at')
-            ->paginate(12)
-            ->withQueryString();
+        $products = $this->productQueries->paginateByCategory($category, 12);
 
         if ($request->ajax()) {
             return view('web.shop.partials.product-results', compact('products'));

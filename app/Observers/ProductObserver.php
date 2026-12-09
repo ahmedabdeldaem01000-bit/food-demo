@@ -23,6 +23,8 @@ class ProductObserver
                         'notifiable_id' => $user->getKey(),
                         'notifiable_type' => $user->getMorphClass(),
                         'title' => 'منتج جديد',
+                        'type' => 'product',
+                        'type' => 'product',
                         'body' => $product->name,
                         'image' => $product->image,
                         'description' => $product->description,

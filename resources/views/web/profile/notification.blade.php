@@ -1,16 +1,16 @@
 @extends('web.app')
 
-@section('title', 'Notifications | Foodify')
+@section('title', __('ui.notifications.title') . ' | Foodify')
 
 @section('content')
     <div class="page-container max-w-4xl">
 
         {{-- Page Header --}}
         <div class="mb-8">
-            <p class="eyebrow">Updates</p>
-            <h1 class="section-heading mt-2">Notifications</h1>
+            <p class="eyebrow">{{ __('ui.notifications.eyebrow') }}</p>
+            <h1 class="section-heading mt-2">{{ __('ui.notifications.title') }}</h1>
             <p class="section-copy">
-                The latest updates available for your account.
+                {{ __('ui.notifications.description') }}
             </p>
         </div>
 
@@ -45,11 +45,11 @@
                 </div>
 
                 <h2 class="font-semibold text-slate-900">
-                    You’re all caught up
+                    {{ __('ui.notifications.caught_up') }}
                 </h2>
 
                 <p class="mt-2 text-sm text-slate-500">
-                    New notifications will appear here.
+                    {{ __('ui.notifications.empty') }}
                 </p>
             </div>
 
@@ -84,7 +84,7 @@
                             />
                         </svg>
 
-                        Mark all as read
+                        {{ __('ui.common.mark_all') }}
                     </button>
                 </form>
 
@@ -92,7 +92,7 @@
                 <form
                     action="{{ route('notifications.delete-all') }}"
                     method="POST"
-                    onsubmit="return confirm('Are you sure you want to delete all your notifications? This action cannot be undone.');"
+                    onsubmit="return confirm('{{ __('ui.notifications.delete_all_confirm') }}');"
                 >
                     @csrf
                     @method('DELETE')
@@ -116,7 +116,7 @@
                             />
                         </svg>
 
-                        Delete all
+                        {{ __('ui.common.delete_all') }}
                     </button>
                 </form>
 
@@ -133,6 +133,24 @@
                             $readIds,
                             true
                         );
+                        $notificationBody = (string) ($notification->body ?? __('ui.notifications.empty'));
+                        $orderNumber = preg_match('/#([A-Za-z0-9_-]+)/', $notificationBody, $matches) ? $matches[1] : null;
+                        $notificationTitle = match ($notification->type ?? 'general') {
+                            'order' => __('ui.notifications.order_placed'),
+                            'order_status' => __('ui.notifications.order_status'),
+                            default => $notification->title ?? __('ui.notifications.notification'),
+                        };
+                        $notificationTypeValue = $notification->type ?? 'general';
+                        if ($notificationTypeValue === 'order' && $orderNumber !== null) {
+                            $notificationBody = __('ui.notifications.order_placed_body', ['order' => $orderNumber]);
+                        } elseif ($notificationTypeValue === 'order_status' && $orderNumber !== null) {
+                            $notificationBody = __('ui.notifications.order_status_body', ['order' => $orderNumber]);
+                        }
+                        $notificationTypeKey = 'ui.notifications.types.' . ($notification->type ?: 'general');
+                        $notificationType = __($notificationTypeKey);
+                        if ($notificationType === $notificationTypeKey) {
+                            $notificationType = str_replace('_', ' ', (string) $notification->type);
+                        }
                     @endphp
 
                     <article
@@ -157,17 +175,17 @@
                                 <div class="flex flex-wrap items-center gap-2">
 
                                     <span class="font-semibold text-slate-900">
-                                        {{ $notification->title ?? 'Notification' }}
+                                        {{ $notificationTitle }}
                                     </span>
 
                                     @if ($isRead)
                                         <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
-                                            Read
+                                            {{ __('ui.common.read') }}
                                         </span>
                                     @else
                                         <span class="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-[#245a38]">
                                             <span class="h-1.5 w-1.5 rounded-full bg-[#245a38]"></span>
-                                            New
+                                            {{ __('ui.common.new') }}
                                         </span>
                                     @endif
 
@@ -184,7 +202,7 @@
 
                             {{-- Body --}}
                             <p class="mt-2 text-sm leading-6 text-slate-800">
-                                {{ $notification->body ?? 'New notification' }}
+                                {{ $notificationBody }}
                             </p>
 
                             {{-- Description --}}
@@ -200,7 +218,7 @@
                                     href="{{ route('product.show', $notification->product_id) }}"
                                     class="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-[#245a38] hover:underline"
                                 >
-                                    View item
+                                    {{ __('ui.common.view_item') }}
 
                                     <svg
                                         xmlns="http://www.w3.org/2000/svg"
@@ -227,14 +245,14 @@
                                         href="{{ route('profile.profilePage') }}#my-coupons"
                                         class="text-sm font-semibold text-[#245a38] hover:underline"
                                     >
-                                        View my coupons
+                                        {{ __('ui.common.view_coupons') }}
                                     </a>
 
                                     <a
                                         href="{{ route('get-cart.index') }}"
                                         class="text-sm font-semibold text-[#245a38] hover:underline"
                                     >
-                                        Go to cart
+                                        {{ __('ui.common.go_cart') }}
                                     </a>
 
                                 </div>
@@ -270,7 +288,7 @@
                                                 />
                                             </svg>
 
-                                            Mark as read
+                                            {{ __('ui.common.mark_read') }}
                                         </button>
                                     </form>
                                 @endunless
@@ -303,7 +321,7 @@
                                             />
                                         </svg>
 
-                                        Delete
+                                        {{ __('ui.common.delete') }}
                                     </button>
                                 </form>
 

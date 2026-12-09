@@ -18,10 +18,15 @@ return [
     ],
 
     'payment_action' => env('PAYPAL_PAYMENT_ACTION', 'Sale'), // Can only be 'Sale', 'Authorization' or 'Order'
-    'currency'       => env('PAYPAL_CURRENCY', 'USD'),
+    'currency'       => strtoupper((string) env('PAYPAL_CURRENCY', 'USD')),
+    'egp_per_usd'    => env('PAYPAL_EGP_PER_USD'),
+    'timeout'        => (float) env('PAYPAL_TIMEOUT', 20),
+    'connect_timeout'=> (float) env('PAYPAL_CONNECT_TIMEOUT', 5),
+    'max_retries'    => (int) env('PAYPAL_MAX_RETRIES', 2),
     'notify_url'     => env('PAYPAL_NOTIFY_URL', ''), // Change this accordingly for your application.
     'webhook_id'     => env('PAYPAL_WEBHOOK_ID', ''),
-    'order_expiration_minutes' => env('PAYPAL_ORDER_EXPIRATION_MINUTES', 30),
+    // Covers PayPal default 6-hour redirect + 6-hour buyer approval windows; adjust for account extensions.
+    'order_expiration_minutes' => env('PAYPAL_ORDER_EXPIRATION_MINUTES', 720),
     'locale'         => env('PAYPAL_LOCALE', 'en_US'), // force gateway language  i.e. it_IT, es_ES, en_US ... (for express checkout only)
     'validate_ssl'   => env('PAYPAL_VALIDATE_SSL', true), // Validate SSL when creating api client.
 ];

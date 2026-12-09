@@ -27,6 +27,7 @@ class SendDiscountActivationEmail implements ShouldQueue
         public int $userId,
         public array $offer
     ) {
+        $this->onQueue('notifications');
     }
 
     /**

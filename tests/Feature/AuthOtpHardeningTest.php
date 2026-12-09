@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\AuthService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -73,6 +74,28 @@ final class AuthOtpHardeningTest extends TestCase
         $this->assertDatabaseMissing('users', [
             'email' => 'customer@example.test',
         ]);
+    }
+
+    public function test_api_password_reset_revokes_existing_sanctum_tokens(): void
+    {
+        $user = User::factory()->create();
+        $user->createToken('existing-device');
+
+        $plainResetToken = 'one-time-reset-token';
+        Cache::put(
+            'password-reset:'.hash('sha256', $plainResetToken),
+            $user->getKey(),
+            now()->addMinutes(10),
+        );
+
+        $this->postJson('/api/reset-password', [
+            'token' => $plainResetToken,
+            'password' => 'new-secure-password',
+            'password_confirmation' => 'new-secure-password',
+        ])->assertOk();
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->assertTrue(Hash::check('new-secure-password', $user->fresh()->password));
     }
 
     public function test_password_reset_otp_is_separate_from_registration_otp(): void

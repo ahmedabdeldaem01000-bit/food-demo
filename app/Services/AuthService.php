@@ -193,11 +193,17 @@ final class AuthService
 
     private function recordFailedAttempt(Otp $otp): void
     {
-        $attempts = (int) $otp->attempts + 1;
-        $otp->forceFill([
-            'attempts' => $attempts,
-            ...($attempts >= self::MAX_OTP_ATTEMPTS ? ['expires_at' => now()] : []),
-        ])->save();
+        // Use an atomic increment so parallel verification attempts cannot overwrite
+        // each other's counters with a stale Eloquent model value.
+        Otp::query()
+            ->whereKey($otp->getKey())
+            ->increment('attempts');
+
+        $otp->refresh();
+
+        if ((int) $otp->attempts >= self::MAX_OTP_ATTEMPTS) {
+            $otp->forceFill(['expires_at' => now()])->save();
+        }
     }
 
     private function invalidOtpException(): ValidationException

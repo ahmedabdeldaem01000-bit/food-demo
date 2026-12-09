@@ -14,12 +14,16 @@ class OtpMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public string $code) {}
+    public function __construct(public string $code)
+    {
+        $this->onQueue('otp');
+        $this->locale(app()->getLocale());
+    }
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Verify Your Account'
+            subject: __('ui.auth.otp_subject')
         );
     }
 
