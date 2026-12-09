@@ -11,6 +11,7 @@ use App\Http\Controllers\web\Category\CategoryController;
 use App\Http\Controllers\web\Favorite\FavoriteController;
 use App\Http\Controllers\web\Home\ProductController;
 use App\Http\Controllers\web\DiscountController;
+use App\Http\Controllers\web\LocaleController;
 use Illuminate\Support\Facades\Route;
 
 Route::controller(AuthController::class)->group(function () {
@@ -55,6 +56,9 @@ Route::get('/', [ProductController::class, 'index'])->name('home');
 
 Route::get('/home', [ProductController::class, 'index'])
     ->name('home.index');
+Route::post('/locale', [LocaleController::class, 'update'])
+    ->middleware('throttle:12,1')
+    ->name('locale.update');
 Route::post(
     '/notifications/read-all',
     [NotificationController::class, 'markAllAsRead']
@@ -102,7 +106,8 @@ Route::delete(
     [NotificationController::class, 'destroyAll']
 )->name('notifications.delete-all');
     Route::get('/tracking', [LocationController::class, 'index'])->name('location.index');
-    Route::post('/tracking/update', [LocationController::class, 'update'])->name('location.update');
+    Route::post('/tracking/update', [LocationController::class, 'update'])->middleware('throttle:20,1')->name('location.update');
+    Route::get('/tracking/{orderId}/locations', [LocationController::class, 'poll'])->whereNumber('orderId')->middleware('throttle:30,1')->name('location.poll');
 
 
 

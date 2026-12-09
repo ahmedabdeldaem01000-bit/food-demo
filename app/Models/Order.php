@@ -20,6 +20,13 @@ class Order extends Model
         'amount',
         'currency',
         'status',
+        'payment_provider',
+        'gateway_order_id',
+        'gateway_amount',
+        'gateway_currency',
+        'gateway_approval_url',
+        'checkout_fingerprint',
+        'cart_cleared_at',
         'stripe_session_id',
         'paypal_order_id',
         'product_id',
@@ -60,6 +67,12 @@ class Order extends Model
     public function latestPayment(): HasOne
     {
         return $this->hasOne(Payment::class)->latestOfMany();
+    }
+
+    /** @return HasOne<OrderTrackingLocation, $this> */
+    public function trackingLocation(): HasOne
+    {
+        return $this->hasOne(OrderTrackingLocation::class);
     }
 
     /**
